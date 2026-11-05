@@ -10,12 +10,10 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import java.util.HashMap;
+
 /** First screen of the application. Displayed after the application is created. */
 public class GameScreen implements Screen {
-    // Constants
-    private static final float WORLD_WIDTH = 16f;
-    private static final float WORLD_HEIGHT = 9f;
-
     private final GDXRoot root;
 
     private final SpriteBatch batch;
@@ -29,11 +27,15 @@ public class GameScreen implements Screen {
         this.root = root;
 
         camera = new OrthographicCamera();
-        viewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, camera);
+        viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
         batch = root.batch;
 
         square = new Texture("square.png");
-        player = new Player(square, 1, 1);
+
+        HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
+        playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.2f));
+        playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
+        player = new Player(1, 1, playerSpritesheets);
     }
 
     @Override
