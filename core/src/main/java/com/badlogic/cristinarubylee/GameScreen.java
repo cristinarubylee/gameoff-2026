@@ -1,19 +1,16 @@
 package com.badlogic.cristinarubylee;
 
-import com.badlogic.cristinarubylee.models.Player;
-import com.badlogic.cristinarubylee.models.Room;
-import com.badlogic.cristinarubylee.util.Config;
-import com.badlogic.cristinarubylee.util.Spritesheet;
-import com.badlogic.cristinarubylee.views.ShiftDeviceView;
-import com.badlogic.cristinarubylee.views.WorldView;
+import com.badlogic.cristinarubylee.models.*;
+import com.badlogic.cristinarubylee.views.*;
+import com.badlogic.cristinarubylee.controllers.*;
+import com.badlogic.cristinarubylee.util.*;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.physics.box2d.World;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -29,6 +26,10 @@ public class GameScreen implements Screen {
     private final OrthographicCamera camera;
     private final Viewport viewport;
 
+    // Constants
+    private final int rows = 3;
+    private final int cols = 3;
+
     // Models
     private final Player player;
     private Array<Room> rooms = new Array<>();
@@ -38,6 +39,7 @@ public class GameScreen implements Screen {
     private final ShiftDeviceView shiftDeviceView;
 
     // Controllers
+    private final RoomController roomController;
 
     public GameScreen(GDXRoot root) {
         this.root = root;
@@ -46,19 +48,24 @@ public class GameScreen implements Screen {
         viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
         batch = root.batch;
 
-        Texture floor = new Texture("floor.png");
-        Texture walls = new Texture("walls.png");
-        rooms.add(new Room(0,0, walls, floor));
-        rooms.add(new Room(0,1, walls, floor));
-
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
         playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.2f));
         playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
         player = new Player(0f, 0f, playerSpritesheets);
 
+        Texture walls = new Texture("walls.png");
+        Texture floor = new Texture("floor.png");
+        for (int r = 0; r < rows; r ++){
+            for (int c = 0; c < cols; c++){
+                if (r == 1 && c == 1) continue;
+                rooms.add(new Room(r, c, walls, floor));
+            }
+        }
+
         worldView = new WorldView(viewport);
         shiftDeviceView = new ShiftDeviceView();
 
+        roomController = new RoomController(rows, cols, rooms, player);
     }
 
     @Override
@@ -79,6 +86,7 @@ public class GameScreen implements Screen {
             shiftDeviceView.toggle();
         }
 
+        roomController.update(delta);
         shiftDeviceView.update(delta);
 
         ScreenUtils.clear(0.1f,0.1f,0,1);

@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Drawable;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Array;
 
 public class Room {
@@ -21,8 +22,14 @@ public class Room {
     private static final float stepY = 53f / Config.PIXELS_PER_UNIT;;
     private static final float offset = 62f / Config.PIXELS_PER_UNIT; // How many units to offset the walls by
 
-    private  float floorDrawX() { return  worldX(gridX, gridY) - (floorTexture.getWidth() / Config.PIXELS_PER_UNIT) /  2f; }
-    private  float floorDrawY() { return  worldY(gridX, gridY) - (floorTexture.getHeight() / Config.PIXELS_PER_UNIT) / 2f; }
+    private static final float SLIDE_SECONDS = 0.3f;
+    public boolean sliding = false;
+    private float visX, visY; // where the room is drawn, in grid units (trails the cell while sliding)
+    private float fromX, fromY; // where the current slide started
+    private float slideProgress; // 0 - 1
+
+    private  float floorDrawX() { return  worldX(visX, visY) - (floorTexture.getWidth() / Config.PIXELS_PER_UNIT) /  2f; }
+    private  float floorDrawY() { return  worldY(visX, visY) - (floorTexture.getHeight() / Config.PIXELS_PER_UNIT) / 2f; }
 
     private final Drawable walls = new Drawable() {
         @Override
@@ -62,8 +69,36 @@ public class Room {
     public Room(int x, int y, Texture walls, Texture floor){
         gridX = x;
         gridY = y;
+        visX = x;
+        visY = y;
         wallsTexture = walls;
         floorTexture = floor;
+    }
+
+    public void update(float delta) {
+        if (!sliding) return;
+        slideProgress = Math.min(1f, slideProgress + delta / SLIDE_SECONDS);
+        float t = Interpolation.sine.apply(slideProgress);
+        visX = fromX + (gridX - fromX) * t;
+        visY = fromY + (gridY - fromY) * t;
+        if (slideProgress >= 1f) {
+            sliding = false;
+            visX = gridX;
+            visY = gridY;
+        }
+    }
+
+    /**
+     * Moves the room to a new cell with a sliding animation.
+     * Room belongs to new cell right away, visuals then catch up
+     */
+    public void slideTo(int gridX, int gridY) {
+        fromX = visX;
+        fromY = visY;
+        this.gridX = gridX;
+        this.gridY = gridY;
+        slideProgress = 0f;
+        sliding = true;
     }
 
     public int getGridX() {
@@ -72,6 +107,11 @@ public class Room {
 
     public int getGridY() {
         return gridY;
+    }
+
+    public void setGrid(int gridX, int gridY){
+        this.gridX = gridX;
+        this.gridY = gridY;
     }
 
     public static float worldX(float gridX, float gridY) {
@@ -86,9 +126,7 @@ public class Room {
         return wallOpacity;
     }
 
-    public void setWallOpacity(float opacity) {
-        this.wallOpacity = opacity;
-    }
+    public void setWallOpacity(float opacity) { this.wallOpacity = opacity; }
 
     public float getFloorOpacity() {
         return floorOpacity;
@@ -96,5 +134,14 @@ public class Room {
 
     public void setFloorOpacity(float opacity) {
         this.floorOpacity = opacity;
+    }
+
+    public void setOpacity(float opacity) {
+        this.wallOpacity = opacity;
+        this.floorOpacity = opacity;
+    }
+
+    public boolean isSliding() {
+        return sliding;
     }
 }
