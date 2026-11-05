@@ -1,5 +1,7 @@
-package com.badlogic.cristinarubylee;
+package com.badlogic.cristinarubylee.models;
 
+import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Texture;
@@ -116,5 +118,21 @@ public class Player {
         float width = frame.getRegionWidth() / Config.PIXELS_PER_UNIT;
         float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
         batch.draw(frame, x - (width / 2f * flip), y, width * flip, height);
+    }
+
+    public float getX() {
+        return x;
+    }
+
+    public float getY() {
+        return y;
+    }
+
+    public static float getBodyWidth() {
+        return BODY_WIDTH;
+    }
+
+    public static float getBodyHeight() {
+        return BODY_HEIGHT;
     }
 }

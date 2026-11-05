@@ -1,8 +1,11 @@
 package com.badlogic.cristinarubylee;
 
-import com.badlogic.gdx.Gdx;
+import com.badlogic.cristinarubylee.models.Player;
+import com.badlogic.cristinarubylee.models.Room;
+import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.Screen;
-import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -22,6 +25,8 @@ public class GameScreen implements Screen {
 
     private final Texture square;
     private final Player player;
+    private final Room room;
+    private final Room room1;
 
     public GameScreen(GDXRoot root) {
         this.root = root;
@@ -30,12 +35,14 @@ public class GameScreen implements Screen {
         viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
         batch = root.batch;
 
-        square = new Texture("square.png");
+        square = new Texture("room.png");
+        room = new Room(0,0, square);
+        room1 = new Room(0,1, square);
 
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
         playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.2f));
         playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
-        player = new Player(1, 1, playerSpritesheets);
+        player = new Player(Config.WORLD_WIDTH / 2f, Config.WORLD_HEIGHT / 2f, playerSpritesheets);
     }
 
     @Override
@@ -47,14 +54,16 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
         player.update(delta);
-
+        camera.position.set(player.getX(), player.getY() + Player.getBodyWidth() / 2f, 0f);
         viewport.apply();
         camera.update();
         batch.setProjectionMatrix(camera.combined);
 
-        ScreenUtils.clear(0,0,0,1);
+        ScreenUtils.clear(0.1f,0.1f,0,1);
 
         batch.begin();
+        room.draw(batch);
+        room1.draw(batch);
         player.draw(batch);
         batch.end();
     }

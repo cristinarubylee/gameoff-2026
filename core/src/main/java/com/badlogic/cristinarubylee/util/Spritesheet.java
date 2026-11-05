@@ -1,4 +1,4 @@
-package com.badlogic.cristinarubylee;
+package com.badlogic.cristinarubylee.util;
 
 import com.badlogic.gdx.graphics.Texture;
 

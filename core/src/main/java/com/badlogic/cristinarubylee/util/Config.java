@@ -1,4 +1,4 @@
-package com.badlogic.cristinarubylee;
+package com.badlogic.cristinarubylee.util;
 
 public final class Config {
     // Used for converting textures to the proper scale
