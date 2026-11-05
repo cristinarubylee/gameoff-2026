@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.models;
 
 import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.cristinarubylee.util.Drawable;
 import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -13,7 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-public class Player {
+public class Player implements Drawable {
     // References
     public enum State { Idle, Walking }
     private static final int[][] DIRS = new int[][]{{5, 6, 7}, {4, -1, 0}, {3, 2, 1}};
@@ -85,6 +86,13 @@ public class Player {
         gridY += dy;
     }
 
+    @Override
+    public float getDepth() {
+        int roomX = Math.round(gridX);   // room whose center is nearest
+        int roomY = Math.round(gridY);
+        return roomX + roomY + 0.5f;
+    }
+
     public void draw(SpriteBatch batch) {
         TextureRegion frame;
         int flip = 1;
@@ -120,6 +128,11 @@ public class Player {
         float width = frame.getRegionWidth() / Config.PIXELS_PER_UNIT;
         float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
         batch.draw(frame, getWorldX() - (width / 2f * flip), getWorldY(), width * flip, height);
+    }
+
+    @Override
+    public float getOpacity() {
+        return 1f;
     }
 
     public float getGridX() {
