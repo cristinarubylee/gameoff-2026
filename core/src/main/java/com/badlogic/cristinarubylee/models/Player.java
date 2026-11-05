@@ -19,19 +19,20 @@ public class Player {
     private static final int[][] DIRS = new int[][]{{5, 6, 7}, {4, -1, 0}, {3, 2, 1}};
 
     // Constants
-    private static final float SPEED = 2f;
+    private static final float SPEED = 0.5f;
     private static final float BODY_WIDTH = 1.0f;
     private static final float BODY_HEIGHT = 1.0f;
+    private static final float INV_SQRT2 = 0.70710678f;
 
     private final HashMap<String, List<Animation<TextureRegion>>> animations = new HashMap<>();
-    private float x, y;
+    private float gridX, gridY;
 
     /** Starts from north, clockwise (0-7) */
     private int direction = 4;
     private float stateTime = 0f;
     private State state = State.Walking;
 
-    public Player(float x, float y, HashMap<String, Spritesheet> spritesheets) {
+    public Player(float gridX, float gridY, HashMap<String, Spritesheet> spritesheets) {
         for (String key : spritesheets.keySet()) {
             List<Animation<TextureRegion>> animationsList = new ArrayList<>();
 
@@ -51,8 +52,8 @@ public class Player {
             animations.put(key, animationsList);
         }
 
-        this.x = x;
-        this.y = y;
+        this.gridX = gridX;
+        this.gridY = gridY;
     }
 
     public void update(float delta) {
@@ -71,16 +72,17 @@ public class Player {
         state = State.Walking;
         direction = DIRS[(int)ix + 1][(int)iy + 1];
 
-        // len will either be 1 or sqrt(2), normalizing speed on the diagonal
+        // len will either be 1 or sqrt(2)
         float len = (float) Math.sqrt(ix * ix + iy * iy);
         ix /= len;
         iy /= len;
 
-        float dx = ix * SPEED * delta;
-        float dy = iy * SPEED * delta;
+        // Screen right is (-gridX, +gridY) and screen up is (-gridX, -gridY)
+        float dx = -(ix + iy) * INV_SQRT2 * SPEED * delta;
+        float dy = (ix - iy) * INV_SQRT2 * SPEED * delta;
 
-        x += dx;
-        y += dy;
+        gridX += dx;
+        gridY += dy;
     }
 
     public void draw(SpriteBatch batch) {
@@ -117,15 +119,23 @@ public class Player {
 
         float width = frame.getRegionWidth() / Config.PIXELS_PER_UNIT;
         float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
-        batch.draw(frame, x - (width / 2f * flip), y, width * flip, height);
+        batch.draw(frame, getWorldX() - (width / 2f * flip), getWorldY(), width * flip, height);
     }
 
-    public float getX() {
-        return x;
+    public float getGridX() {
+        return gridX;
     }
 
-    public float getY() {
-        return y;
+    public float getGridY() {
+        return gridY;
+    }
+
+    public float getWorldX() {
+        return Room.worldX(gridX, gridY);
+    }
+
+    public float getWorldY() {
+        return Room.worldY(gridX, gridY);
     }
 
     public static float getBodyWidth() {

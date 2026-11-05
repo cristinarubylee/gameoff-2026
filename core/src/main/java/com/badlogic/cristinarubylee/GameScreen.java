@@ -42,7 +42,7 @@ public class GameScreen implements Screen {
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
         playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.2f));
         playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
-        player = new Player(Config.WORLD_WIDTH / 2f, Config.WORLD_HEIGHT / 2f, playerSpritesheets);
+        player = new Player(0, 0, playerSpritesheets);
     }
 
     @Override
@@ -54,7 +54,7 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
         player.update(delta);
-        camera.position.set(player.getX(), player.getY() + Player.getBodyWidth() / 2f, 0f);
+        camera.position.set(player.getWorldX(), player.getWorldY() + Player.getBodyWidth() / 2f, 0f);
         viewport.apply();
         camera.update();
         batch.setProjectionMatrix(camera.combined);
