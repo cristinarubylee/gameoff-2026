@@ -4,7 +4,10 @@ import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Spritesheet;
+import com.badlogic.cristinarubylee.views.ShiftDeviceView;
 import com.badlogic.cristinarubylee.views.WorldView;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -32,6 +35,7 @@ public class GameScreen implements Screen {
 
     // Views
     private final WorldView worldView;
+    private final ShiftDeviceView shiftDeviceView;
 
     // Controllers
 
@@ -53,6 +57,8 @@ public class GameScreen implements Screen {
         player = new Player(0f, 0f, playerSpritesheets);
 
         worldView = new WorldView(viewport);
+        shiftDeviceView = new ShiftDeviceView();
+
     }
 
     @Override
@@ -68,8 +74,16 @@ public class GameScreen implements Screen {
         viewport.apply();
         camera.update();
 
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT)
+            || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT)) {
+            shiftDeviceView.toggle();
+        }
+
+        shiftDeviceView.update(delta);
+
         ScreenUtils.clear(0.1f,0.1f,0,1);
         worldView.render(batch, rooms, player);
+        shiftDeviceView.render();
     }
 
     @Override
@@ -80,6 +94,7 @@ public class GameScreen implements Screen {
 
         // Resize your screen here. The parameters represent the new window size.
         viewport.update(width, height, true);
+        shiftDeviceView.resize(width, height);
     }
 
     @Override
