@@ -40,6 +40,9 @@ public class GameScreen implements Screen {
 
     // Controllers
     private final RoomController roomController;
+    private final RoomFader roomFader;
+    private final PlayerController playerController;
+    private final ShiftController shiftController;
 
     public GameScreen(GDXRoot root) {
         this.root = root;
@@ -57,15 +60,19 @@ public class GameScreen implements Screen {
         Texture floor = new Texture("floor.png");
         for (int r = 0; r < rows; r ++){
             for (int c = 0; c < cols; c++){
-                if (r == 1 && c == 1) continue;
+                if (r == 1) continue;
                 rooms.add(new Room(r, c, walls, floor));
             }
         }
 
-        worldView = new WorldView(viewport);
-        shiftDeviceView = new ShiftDeviceView();
-
         roomController = new RoomController(rows, cols, rooms, player);
+        roomFader = new RoomFader(roomController);
+        roomFader.snap();
+        playerController = new PlayerController(player, roomController);
+
+        worldView = new WorldView(viewport);
+        shiftDeviceView = new ShiftDeviceView(roomController);
+        shiftController = new ShiftController(roomController, shiftDeviceView);
     }
 
     @Override
@@ -76,22 +83,26 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
-        player.update(delta);
-        camera.position.set(player.getWorldX(), player.getWorldY() + Player.getBodyWidth() / 2f, 0f);
-        viewport.apply();
-        camera.update();
-
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT)
-            || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT)) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
             shiftDeviceView.toggle();
         }
 
+        shiftController.update();
+
+        boolean canWalk = !roomController.isBusy();
+        playerController.update(delta, canWalk);
+
         roomController.update(delta);
+        roomFader.update(delta);
         shiftDeviceView.update(delta);
 
+        camera.position.set(player.getWorldX(), player.getWorldY() + Player.getBodyHeight() / 2f, 0f);
+        viewport.apply();
+        camera.update();
+
         ScreenUtils.clear(0.1f,0.1f,0,1);
-        worldView.render(batch, rooms, player);
-        shiftDeviceView.render();
+        worldView.render(batch, roomController.getRooms(), player);
+        shiftDeviceView.render(player);
     }
 
     @Override
@@ -123,5 +134,6 @@ public class GameScreen implements Screen {
     @Override
     public void dispose() {
         // Destroy screen's assets here.
+        shiftDeviceView.dispose();
     }
 }

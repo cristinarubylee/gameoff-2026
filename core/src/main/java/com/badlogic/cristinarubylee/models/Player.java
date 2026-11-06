@@ -3,8 +3,6 @@ package com.badlogic.cristinarubylee.models;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Drawable;
 import com.badlogic.cristinarubylee.util.Spritesheet;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -20,10 +18,9 @@ public class Player implements Drawable {
     private static final int[][] DIRS = new int[][]{{5, 6, 7}, {4, -1, 0}, {3, 2, 1}};
 
     // Constants
-    private static final float SPEED = 0.5f;
+    public static final float RADIUS = 0.1f;
     private static final float BODY_WIDTH = 1.0f;
     private static final float BODY_HEIGHT = 1.0f;
-    private static final float INV_SQRT2 = 0.70710678f;
 
     private final HashMap<String, List<Animation<TextureRegion>>> animations = new HashMap<>();
     private float gridX, gridY;
@@ -31,7 +28,7 @@ public class Player implements Drawable {
     /** Starts from north, clockwise (0-7) */
     private int direction = 4;
     private float stateTime = 0f;
-    private State state = State.Walking;
+    private State state = State.Idle;
 
     public Player(float gridX, float gridY, HashMap<String, Spritesheet> spritesheets) {
         for (String key : spritesheets.keySet()) {
@@ -57,33 +54,21 @@ public class Player implements Drawable {
         this.gridY = gridY;
     }
 
-    public void update(float delta) {
+    public void tick(float delta) {
         stateTime += delta;
+    }
 
-        float ix = 0f, iy = 0f;
-        if (Gdx.input.isKeyPressed(Input.Keys.LEFT)) ix -= 1f;
-        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) ix += 1f;
-        if (Gdx.input.isKeyPressed(Input.Keys.UP)) iy += 1f;
-        if (Gdx.input.isKeyPressed(Input.Keys.DOWN)) iy -= 1f;
-        if (ix == 0f && iy == 0f) {
-            state = State.Idle;
-            return;
-        };
+    public void setState(State state) {
+        this.state = state;
+    }
 
-        state = State.Walking;
-        direction = DIRS[(int)ix + 1][(int)iy + 1];
+    public void face(int ix, int iy) {
+        direction = DIRS[ix + 1][iy + 1];
+    }
 
-        // len will either be 1 or sqrt(2)
-        float len = (float) Math.sqrt(ix * ix + iy * iy);
-        ix /= len;
-        iy /= len;
-
-        // Screen right is (-gridX, +gridY) and screen up is (-gridX, -gridY)
-        float dx = -(ix + iy) * INV_SQRT2 * SPEED * delta;
-        float dy = (ix - iy) * INV_SQRT2 * SPEED * delta;
-
-        gridX += dx;
-        gridY += dy;
+    public void setGrid(float gridX, float gridY) {
+        this.gridX = gridX;
+        this.gridY = gridY;
     }
 
     @Override
@@ -129,6 +114,7 @@ public class Player implements Drawable {
         float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
         batch.draw(frame, getWorldX() - (width / 2f * flip), getWorldY(), width * flip, height);
     }
+
 
     @Override
     public float getOpacity() {

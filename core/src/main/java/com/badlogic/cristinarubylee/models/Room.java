@@ -23,7 +23,7 @@ public class Room {
     private static final float offset = 62f / Config.PIXELS_PER_UNIT; // How many units to offset the walls by
 
     private static final float SLIDE_SECONDS = 0.3f;
-    public boolean sliding = false;
+    private boolean sliding = false;
     private float visX, visY; // where the room is drawn, in grid units (trails the cell while sliding)
     private float fromX, fromY; // where the current slide started
     private float slideProgress; // 0 - 1
@@ -112,6 +112,17 @@ public class Room {
     public void setGrid(int gridX, int gridY){
         this.gridX = gridX;
         this.gridY = gridY;
+        visX = gridX;
+        visY = gridY;
+        sliding = false;
+    }
+
+    public float getVisX() {
+        return visX;
+    }
+
+    public float getVisY() {
+        return visY;
     }
 
     public static float worldX(float gridX, float gridY) {
