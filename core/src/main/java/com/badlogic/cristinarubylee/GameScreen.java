@@ -31,14 +31,14 @@ public class GameScreen implements Screen {
     private float camX, camY;
     private boolean cameraInitialized = false;
     private static final float CAM_PULL = 0.4f; // 0 = locked to room center, 1 = locked to the player
-    private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
+    private static final float CAM_SMOOTH = 2f; // higher = snappier, lower = floatier
 
     private final Viewport viewport;
 
     // Pixel-perfect rendering with two off-screen buffers (1 buffer pixel = 1 sprite pixel)
     // Both are blitted at an integer scale and resized with the window so they fill the screen
     private static final float PPU = Config.PIXELS_PER_UNIT;
-    private final int baseW, baseH;         // minimum visible area, in pixels (from Config.WORLD_*)
+    private final int baseW, baseH; // minimum visible area, in pixels
     private FrameBuffer worldFbo;
     private FrameBuffer uiFbo;
     private int fboW, fboH; // current buffer size in pixels
@@ -154,6 +154,10 @@ public class GameScreen implements Screen {
             shiftDeviceView.toggle();
         }
 
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+            restart();
+        }
+
         shiftController.update();
 
         boolean canWalk = !roomController.isBusy();
@@ -221,6 +225,13 @@ public class GameScreen implements Screen {
             0, 0, fboW, fboH,
             false, true);
         batch.end();
+    }
+
+    private void restart() {
+        player.setGrid(0 ,0);
+        player.face(0, -1); // Have player face forward
+        roomFader.snap();
+        cameraInitialized = false;
     }
 
     @Override
