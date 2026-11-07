@@ -26,7 +26,13 @@ public class GameScreen implements Screen {
     private final GDXRoot root;
 
     private final SpriteBatch batch;
+
     private final OrthographicCamera camera;
+    private float camX, camY;
+    private boolean cameraInitialized = false;
+    private static final float CAM_PULL = 0.4f; // 0 = locked to room center, 1 = locked to the player
+    private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
+
     private final Viewport viewport;
 
     // Pixel-perfect rendering with two off-screen buffers (1 buffer pixel = 1 sprite pixel)
@@ -37,7 +43,7 @@ public class GameScreen implements Screen {
     private FrameBuffer uiFbo;
     private int fboW, fboH; // current buffer size in pixels
     private int screenW, screenH; // window size in pixels
-    private int scale = 1;   // integer window pixels per buffer pixel
+    private int scale = 1; // integer window pixels per buffer pixel
     private int blitX, blitY, blitW, blitH; // where the buffers land on screen (x/y may be slightly negative = cropped)
     private float cropV = 0f; // fraction of buffer height cropped off the top and bottom of the window
 
@@ -101,7 +107,7 @@ public class GameScreen implements Screen {
         walkingTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         Texture idleTexture = new Texture("player/idle.png");
         idleTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        playerSpritesheets.put("walking", new Spritesheet(walkingTexture, 5, 4, 0.2f));
+        playerSpritesheets.put("walking", new Spritesheet(walkingTexture, 5, 4, 0.15f));
         playerSpritesheets.put("idle", new Spritesheet(idleTexture, 5, 4, 0.3f));
         return playerSpritesheets;
     }
@@ -157,12 +163,27 @@ public class GameScreen implements Screen {
         roomFader.update(delta);
         shiftDeviceView.update(delta);
 
-        // Snap the camera to the pixel grid so the world doesn't shimmer while scrolling.
-        camera.position.set(
-            snap(player.getWorldX()),
-            snap(player.getWorldY() + Player.getBodyHeight() / 2f),
-            0f);
+        // Camera aimed towards rooms with slight player pull
+        float roomX = Room.worldX(Math.round(player.getGridX()), Math.round(player.getGridY()));
+        float roomY = Room.worldY(Math.round(player.getGridX()), Math.round(player.getGridY()));
+        float px = player.getWorldX();
+        float py = player.getWorldY() + Player.getBodyHeight() / 2f;
+        float tx = roomX + (px - roomX) * CAM_PULL;
+        float ty = roomY + (py - roomY) * CAM_PULL;
+        if (!cameraInitialized) { // start on the target instead of swooping in
+            camX = tx; camY = ty;
+            cameraInitialized = true;
+        }
+        // frame-rate independent exponential smoothing
+        float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
+        camX += (tx - camX) * k;
+        camY += (ty - camY) * k;
+        float sx = snap(camX), sy = snap(camY);
+        camera.position.set(sx, sy, 0f);
         camera.update();
+        // leftover sub-pixel movement, converted to whole window pixels
+        int offX = Math.round(-(camX - sx) * PPU * scale);
+        int offY = Math.round(-(camY - sy) * PPU * scale);
 
         // 1) World into its low-res buffer.
         worldFbo.begin();
@@ -187,9 +208,9 @@ public class GameScreen implements Screen {
         batch.begin();
         tiltShift.setUniforms(fboW, fboH, cropV);
         batch.draw(worldFbo.getColorBufferTexture(),
-            blitX, blitY, blitW, blitH,
+            blitX + offX, blitY + offY, blitW, blitH,
             0, 0, fboW, fboH,
-            false, true); // flipY: FBO textures are upside down
+            false, true);
         batch.end();
 
         // UI on top, unfiltered.
@@ -210,8 +231,8 @@ public class GameScreen implements Screen {
         screenH = height;
 
         scale = Math.max(1, Math.min(width / baseW, height / baseH));
-        int w = even((int) Math.ceil(width / (float) scale));
-        int h = even((int) Math.ceil(height / (float) scale));
+        int w = even((int) Math.ceil(width / (float) scale)) + 2;
+        int h = even((int) Math.ceil(height / (float) scale)) + 2;
         rebuildBuffers(w, h);
 
         // The buffers can overshoot the window by a few pixels; they're centered and the overflow is cropped.
