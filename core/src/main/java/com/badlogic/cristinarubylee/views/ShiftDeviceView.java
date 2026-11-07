@@ -14,6 +14,10 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+/**
+ * Draws the shift device. It is rendered into the same off-screen pixel buffer as the world,
+ * so its viewport is pinned to the buffer's size (see resize) rather than to the window.
+ */
 public class ShiftDeviceView {
     private final OrthographicCamera camera = new OrthographicCamera();
     private final Viewport viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
@@ -21,11 +25,16 @@ public class ShiftDeviceView {
     private final RoomController rooms;
     private final Vector2 tmp = new Vector2();
 
+    // Size of the visible area in world units (changes with the window)
+    private float worldW = Config.WORLD_WIDTH, worldH = Config.WORLD_HEIGHT;
+    private int blitX = 0, blitTopY = 0, blitScale = 1;
+
     private boolean open = false;
     private float openAmount = 0f; // 0 is hidden, 1 is fully shown
 
     private static final float SPEED = 2f;
-    private static final float PANEL_W = 3.5f, PANEL_H = 3.5f;
+    private static final float PANEL_W = 4f, PANEL_H = 4f;
+    private static final float Y_OFFSET = 0.5f;
     private static final float PAD = 0.25f;
 
     private int cursorX = -1, cursorY = -1;
@@ -64,18 +73,22 @@ public class ShiftDeviceView {
 
     private void layout() {
         float t = Interpolation.swingOut.apply(openAmount);
-        panelX = (Config.WORLD_WIDTH - PANEL_W) / 2f;
-        panelY = -PANEL_H + PANEL_H * t;
+        panelX = (worldW - PANEL_W) / 2f;
+        panelY = Y_OFFSET -PANEL_H + PANEL_H * t;
         cell = Math.min((PANEL_W - 2 * PAD) / rooms.getCols(), (PANEL_H - 2 * PAD) / rooms.getRows());
         gap = cell * 0.1f;
         mapX = panelX + PAD;
         mapTop = panelY + PANEL_H - PAD;
     }
 
-    /** Converts a screen position (as given by Gdx.input) to panel units. */
+    /**
+     * Converts a screen position (as given by Gdx.input, y down) to panel units.
+     * The panel lives inside the pixel buffer, so this goes window -> buffer pixels -> world units.
+     */
     public void toPanel(int screenX, int screenY, Vector2 out) {
-        out.set(screenX, screenY);
-        viewport.unproject(out);
+        float px = (screenX - blitX) / (float) blitScale;      // buffer pixels from the left
+        float pyTop = (screenY - blitTopY) / (float) blitScale; // buffer pixels from the top
+        out.set(px / Config.PIXELS_PER_UNIT, worldH - pyTop / Config.PIXELS_PER_UNIT);
     }
 
     /** Finds the grid cell under a screen position. Returns false if it isn't over the map. */
@@ -88,6 +101,7 @@ public class ShiftDeviceView {
         return true;
     }
 
+    /** Call from inside the buffer pass (between fbo.begin() and fbo.end()). */
     public void render(Player player) {
         if (openAmount <= 0f) return; // fully hidden, skip drawing
 
@@ -172,9 +186,31 @@ public class ShiftDeviceView {
         shapes.rect(x + s - t, y + t, t, s - 2 * t);
     }
 
-    public void resize(int width, int height) {
-        viewport.update(width, height, true);
-        viewport.apply();
+    /**
+     * Called when the off-screen buffer is (re)created.
+     * @param worldW visible width in world units
+     * @param worldH visible height in world units
+     * @param fboW buffer width in pixels
+     * @param fboH buffer height in pixels
+     */
+    public void resize(float worldW, float worldH, int fboW, int fboH) {
+        this.worldW = worldW;
+        this.worldH = worldH;
+        viewport.setWorldSize(worldW, worldH);
+        viewport.update(fboW, fboH, true); // pinned to the buffer, not the window
+        layout();
+    }
+
+    /**
+     * Tells the view where the buffer is drawn in the window, so mouse positions can be converted.
+     * @param blitX left edge of the buffer in window pixels
+     * @param blitTopY top edge of the buffer in window pixels, measured from the top like Gdx.input
+     * @param scale window pixels per buffer pixel
+     */
+    public void setScreenMapping(int blitX, int blitTopY, int scale) {
+        this.blitX = blitX;
+        this.blitTopY = blitTopY;
+        this.blitScale = Math.max(1, scale);
     }
 
     public void dispose() {

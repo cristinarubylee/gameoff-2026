@@ -18,9 +18,12 @@ public class Room {
     private float floorOpacity = 1f;
 
     private static final float cx = 0, cy = 0; // Where room (0,0) is in the world
-    private static final float stepX = 106f / Config.PIXELS_PER_UNIT;
-    private static final float stepY = 53f / Config.PIXELS_PER_UNIT;;
-    private static final float offset = 62f / Config.PIXELS_PER_UNIT; // How many units to offset the walls by
+    private static final float STEP_X_PX = 106f;
+    private static final float STEP_Y_PX = 53f;
+    private static final float OFFSET_PX = 62f;
+
+    private static final float stepX = STEP_X_PX / Config.PIXELS_PER_UNIT;
+    private static final float stepY = STEP_Y_PX / Config.PIXELS_PER_UNIT;
 
     private static final float SLIDE_SECONDS = 0.3f;
     private boolean sliding = false;
@@ -28,8 +31,9 @@ public class Room {
     private float fromX, fromY; // where the current slide started
     private float slideProgress; // 0 - 1
 
-    private  float floorDrawX() { return  worldX(visX, visY) - (floorTexture.getWidth() / Config.PIXELS_PER_UNIT) /  2f; }
-    private  float floorDrawY() { return  worldY(visX, visY) - (floorTexture.getHeight() / Config.PIXELS_PER_UNIT) / 2f; }
+    private float floorPxX() { return STEP_X_PX * (visY - visX) - floorTexture.getWidth() / 2f; }
+    private float floorPxY() { return -STEP_Y_PX * (visX + visY) - floorTexture.getHeight() / 2f; }
+    private static float snapPx(float px) { return Math.round(px) / Config.PIXELS_PER_UNIT; }
 
     private final Drawable walls = new Drawable() {
         @Override
@@ -38,7 +42,11 @@ public class Room {
         }
         @Override
         public void draw(SpriteBatch batch) {
-            batch.draw(wallsTexture, floorDrawX(), floorDrawY() + offset, wallsTexture.getWidth() / Config.PIXELS_PER_UNIT, wallsTexture.getHeight() / Config.PIXELS_PER_UNIT);
+            batch.draw(wallsTexture,
+                snapPx(floorPxX()),
+                snapPx(floorPxY() + OFFSET_PX),
+                wallsTexture.getWidth() / Config.PIXELS_PER_UNIT,
+                wallsTexture.getHeight() / Config.PIXELS_PER_UNIT);
         }
         @Override
         public float getOpacity() {
@@ -53,7 +61,11 @@ public class Room {
         }
         @Override
         public void draw(SpriteBatch batch) {
-            batch.draw(floorTexture, floorDrawX(), floorDrawY(), floorTexture.getWidth() / Config.PIXELS_PER_UNIT, floorTexture.getHeight() / Config.PIXELS_PER_UNIT);
+            batch.draw(floorTexture,
+                snapPx(floorPxX()),
+                snapPx(floorPxY()),
+                floorTexture.getWidth() / Config.PIXELS_PER_UNIT,
+                floorTexture.getHeight() / Config.PIXELS_PER_UNIT);
         }
         @Override
         public float getOpacity() {

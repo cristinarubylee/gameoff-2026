@@ -8,9 +8,12 @@ import com.badlogic.cristinarubylee.util.*;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -26,9 +29,23 @@ public class GameScreen implements Screen {
     private final OrthographicCamera camera;
     private final Viewport viewport;
 
+    // Pixel-perfect rendering with two off-screen buffers (1 buffer pixel = 1 sprite pixel)
+    // Both are blitted at an integer scale and resized with the window so they fill the screen
+    private static final float PPU = Config.PIXELS_PER_UNIT;
+    private final int baseW, baseH;         // minimum visible area, in pixels (from Config.WORLD_*)
+    private FrameBuffer worldFbo;
+    private FrameBuffer uiFbo;
+    private int fboW, fboH; // current buffer size in pixels
+    private int screenW, screenH; // window size in pixels
+    private int scale = 1;   // integer window pixels per buffer pixel
+    private int blitX, blitY, blitW, blitH; // where the buffers land on screen (x/y may be slightly negative = cropped)
+    private float cropV = 0f; // fraction of buffer height cropped off the top and bottom of the window
+
+    private final TiltShiftFilter tiltShift = new TiltShiftFilter();
+
     // Constants
-    private final int rows = 3;
-    private final int cols = 3;
+    private final int rows = 5;
+    private final int cols = 5;
 
     // Models
     private final Player player;
@@ -47,20 +64,21 @@ public class GameScreen implements Screen {
     public GameScreen(GDXRoot root) {
         this.root = root;
 
+        baseW = Math.round(Config.WORLD_WIDTH * PPU);
+        baseH = Math.round(Config.WORLD_HEIGHT * PPU);
+
         camera = new OrthographicCamera();
         viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
         batch = root.batch;
 
-        HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
-        playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.2f));
-        playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
+        HashMap<String, Spritesheet> playerSpritesheets = getStringSpritesheetHashMap();
         player = new Player(0f, 0f, playerSpritesheets);
 
         Texture walls = new Texture("walls.png");
         Texture floor = new Texture("floor.png");
         for (int r = 0; r < rows; r ++){
             for (int c = 0; c < cols; c++){
-                if (r == 1) continue;
+                if (r == 1 && c == 2) continue;
                 rooms.add(new Room(r, c, walls, floor));
             }
         }
@@ -73,6 +91,49 @@ public class GameScreen implements Screen {
         worldView = new WorldView(viewport);
         shiftDeviceView = new ShiftDeviceView(roomController);
         shiftController = new ShiftController(roomController, shiftDeviceView);
+
+        rebuildBuffers(baseW, baseH);
+    }
+
+    private static HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
+        HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
+        Texture walkingTexture = new Texture("player/walk.png");
+        walkingTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        Texture idleTexture = new Texture("player/idle.png");
+        idleTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        playerSpritesheets.put("walking", new Spritesheet(walkingTexture, 5, 4, 0.2f));
+        playerSpritesheets.put("idle", new Spritesheet(idleTexture, 5, 4, 0.3f));
+        return playerSpritesheets;
+    }
+
+    /** Snaps a world coordinate to the sprite-pixel grid. */
+    private static float snap(float v) {
+        return Math.round(v * PPU) / PPU;
+    }
+
+    /** (Re)creates both off-screen buffers at the given pixel size and resizes the world and UI viewports to match. */
+    private void rebuildBuffers(int w, int h) {
+        if (worldFbo != null && w == fboW && h == fboH) return;
+        if (worldFbo != null) worldFbo.dispose();
+        if (uiFbo != null) uiFbo.dispose();
+
+        fboW = w;
+        fboH = h;
+
+        worldFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
+        // Linear: the tilt-shift blur needs it. The shader snaps UVs itself to keep the sharp band crisp.
+        worldFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+
+        uiFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
+        uiFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+
+        float worldW = w / PPU;
+        float worldH = h / PPU;
+        // World stays in world units; screen bounds are pinned to the buffer's pixel size
+        // so viewport.apply() inside the fbo pass sets the correct GL viewport.
+        viewport.setWorldSize(worldW, worldH);
+        viewport.update(w, h, true);
+        shiftDeviceView.resize(worldW, worldH, w, h);
     }
 
     @Override
@@ -96,24 +157,78 @@ public class GameScreen implements Screen {
         roomFader.update(delta);
         shiftDeviceView.update(delta);
 
-        camera.position.set(player.getWorldX(), player.getWorldY() + Player.getBodyHeight() / 2f, 0f);
-        viewport.apply();
+        // Snap the camera to the pixel grid so the world doesn't shimmer while scrolling.
+        camera.position.set(
+            snap(player.getWorldX()),
+            snap(player.getWorldY() + Player.getBodyHeight() / 2f),
+            0f);
         camera.update();
 
-        ScreenUtils.clear(0.1f,0.1f,0,1);
+        // 1) World into its low-res buffer.
+        worldFbo.begin();
+        viewport.apply();
+        ScreenUtils.clear(0.1f, 0.1f, 0, 1); // keep alpha at 1
         worldView.render(batch, roomController.getRooms(), player);
+        worldFbo.end();
+
+        // 2) Shift device into its own buffer, on a transparent background.
+        uiFbo.begin();
+        ScreenUtils.clear(0, 0, 0, 0);
         shiftDeviceView.render(player);
+        uiFbo.end();
+
+        // 3) Blit to the window at an integer scale: world through the tilt-shift filter
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        ScreenUtils.clear(0, 0, 0, 1);
+        batch.getProjectionMatrix().setToOrtho2D(0, 0, screenW, screenH);
+        batch.setColor(Color.WHITE);
+
+        batch.setShader(tiltShift.getShader());
+        batch.begin();
+        tiltShift.setUniforms(fboW, fboH, cropV);
+        batch.draw(worldFbo.getColorBufferTexture(),
+            blitX, blitY, blitW, blitH,
+            0, 0, fboW, fboH,
+            false, true); // flipY: FBO textures are upside down
+        batch.end();
+
+        // UI on top, unfiltered.
+        batch.setShader(null);
+        batch.begin();
+        batch.draw(uiFbo.getColorBufferTexture(),
+            blitX, blitY, blitW, blitH,
+            0, 0, fboW, fboH,
+            false, true);
+        batch.end();
     }
 
     @Override
     public void resize(int width, int height) {
-        // If the window is minimized on a desktop (LWJGL3) platform, width and height are 0, which causes problems.
-        // In that case, we don't resize anything, and wait for the window to be a normal size before updating.
         if(width <= 0 || height <= 0) return;
 
-        // Resize your screen here. The parameters represent the new window size.
-        viewport.update(width, height, true);
-        shiftDeviceView.resize(width, height);
+        screenW = width;
+        screenH = height;
+
+        scale = Math.max(1, Math.min(width / baseW, height / baseH));
+        int w = even((int) Math.ceil(width / (float) scale));
+        int h = even((int) Math.ceil(height / (float) scale));
+        rebuildBuffers(w, h);
+
+        // The buffers can overshoot the window by a few pixels; they're centered and the overflow is cropped.
+        blitW = fboW * scale;
+        blitH = fboH * scale;
+        blitX = (width - blitW) / 2;
+        blitY = (height - blitH) / 2;
+
+        // Used by the tilt-shift shader so the focus band is centered on the visible window, not the buffer.
+        cropV = Math.max(0f, (blitH - height) / 2f) / blitH;
+
+        // Mouse input needs to know where the buffer is on screen (top-down y, like Gdx.input).
+        shiftDeviceView.setScreenMapping(blitX, screenH - blitY - blitH, scale);
+    }
+
+    private static int even(int n) {
+        return (n + 1) & ~1;
     }
 
     @Override
@@ -134,6 +249,9 @@ public class GameScreen implements Screen {
     @Override
     public void dispose() {
         // Destroy screen's assets here.
+        worldFbo.dispose();
+        uiFbo.dispose();
+        tiltShift.dispose();
         shiftDeviceView.dispose();
     }
 }
