@@ -29,8 +29,9 @@ public class GameScreen implements Screen {
 
     private final OrthographicCamera camera;
     private float camX, camY;
+    private float lastPx, lastPy;
     private boolean cameraInitialized = false;
-    private static final float CAM_PULL = 0.4f; // 0 = locked to room center, 1 = locked to the player
+    private static final float CAM_PULL = 0.6f; // 0 = locked to room center, 1 = locked to the player
     private static final float CAM_SMOOTH = 2f; // higher = snappier, lower = floatier
 
     private final Viewport viewport;
@@ -168,20 +169,33 @@ public class GameScreen implements Screen {
         shiftDeviceView.update(delta);
 
         // Camera aimed towards rooms with slight player pull
-        float roomX = Room.worldX(Math.round(player.getGridX()), Math.round(player.getGridY()));
-        float roomY = Room.worldY(Math.round(player.getGridX()), Math.round(player.getGridY()));
+        int roomGx = Math.round(player.getGridX());
+        int roomGy = Math.round(player.getGridY());
+        float roomX = Room.worldX(roomGx, roomGy);
+        float roomY = Room.worldY(roomGx, roomGy);
         float px = player.getWorldX();
         float py = player.getWorldY() + Player.getBodyHeight() / 2f;
-        float tx = roomX + (px - roomX) * CAM_PULL;
-        float ty = roomY + (py - roomY) * CAM_PULL;
+        Room r = roomController.get(roomGx, roomGy);
+        boolean playerRoomSliding = r == null || r.isSliding();
+        float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
+        float ty = playerRoomSliding ? py : roomY + (py - roomY) * CAM_PULL;
         if (!cameraInitialized) { // start on the target instead of swooping in
             camX = tx; camY = ty;
+            lastPx = px; lastPy = py;
             cameraInitialized = true;
         }
-        // frame-rate independent exponential smoothing
-        float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
-        camX += (tx - camX) * k;
-        camY += (ty - camY) * k;
+        if (playerRoomSliding) {
+            // ride along: move the camera by exactly what the player moved this frame
+            camX += px - lastPx;
+            camY += py - lastPy;
+        } else {
+            // frame-rate independent exponential smoothing
+            float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
+            camX += (tx - camX) * k;
+            camY += (ty - camY) * k;
+        }
+        lastPx = px;
+        lastPy = py;
         float sx = snap(camX), sy = snap(camY);
         camera.position.set(sx, sy, 0f);
         camera.update();
