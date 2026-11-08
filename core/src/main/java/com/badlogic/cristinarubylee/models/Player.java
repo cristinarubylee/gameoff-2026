@@ -1,7 +1,8 @@
 package com.badlogic.cristinarubylee.models;
 
+import com.badlogic.cristinarubylee.traits.Collidable;
+import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.cristinarubylee.util.Config;
-import com.badlogic.cristinarubylee.util.Drawable;
 import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
@@ -12,15 +13,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-public class Player implements Drawable {
+public class Player implements Drawable, Collidable {
     // References
-    public enum State { Idle, Walking }
+    public enum State { Idle, Walking, Interact }
     private static final int[][] DIRS = new int[][]{{5, 6, 7}, {4, -1, 0}, {3, 2, 1}};
 
     // Constants
-    public static final float RADIUS = 0.1f;
-    private static final float BODY_WIDTH = 1.0f;
-    private static final float BODY_HEIGHT = 1.0f;
+    // Floor footprint in grid units, same box form as every other collider. Roughly the sprite's body width
+    // on screen; tune with the debug overlay (DebugView).
+    private static final float FOOTPRINT_WIDTH = 0.06f;
+    private static final float FOOTPRINT_HEIGHT = 0.06f;
+    // How tall the sprite is in world units. Visual only (the camera aims at the middle of it), not collision.
+    private static final float SPRITE_HEIGHT = 1.0f;
 
     private final HashMap<String, List<Animation<TextureRegion>>> animations = new HashMap<>();
     private float gridX, gridY;
@@ -59,11 +63,27 @@ public class Player implements Drawable {
     }
 
     public void setState(State state) {
-        this.state = state;
+        if (state != this.state) {
+            this.state = state;
+            stateTime = 0f;
+        }
     }
 
     public void face(int ix, int iy) {
         direction = DIRS[ix + 1][iy + 1];
+    }
+
+    /** Turns to face a point on the floor, snapped to the nearest of the 8 facing directions. */
+    public void faceToward(float targetX, float targetY) {
+        float dx = targetX - gridX, dy = targetY - gridY;
+        // Screen right is (-gridX, +gridY) and screen up is (-gridX, -gridY), as in PlayerController
+        float right = dy - dx;
+        float up = -(dx + dy);
+        if (right == 0f && up == 0f) return;
+        int octant = Math.round((float) Math.atan2(up, right) / (float) (Math.PI / 4));
+        int ix = Math.round((float) Math.cos(octant * Math.PI / 4));
+        int iy = Math.round((float) Math.sin(octant * Math.PI / 4));
+        face(ix, iy);
     }
 
     public void setGrid(float gridX, float gridY) {
@@ -75,36 +95,41 @@ public class Player implements Drawable {
     public float getDepth() {
         int roomX = Math.round(gridX);   // room whose center is nearest
         int roomY = Math.round(gridY);
-        return roomX + roomY + 0.5f;
+        return roomX + roomY + 0.5f + 0.2f * ((gridX - roomX) + (gridY - roomY));
     }
 
     public void draw(SpriteBatch batch) {
         TextureRegion frame;
         int flip = 1;
+        boolean looping = true;
 
         List<Animation<TextureRegion>> currentAnimation = animations.get("walking");;
 
         switch (state) {
             case Walking -> currentAnimation = animations.get("walking");
+            case Interact -> {
+                currentAnimation = animations.get("interact");
+                looping = false;
+            }
             default -> currentAnimation = animations.get("idle");
         }
 
         switch (direction) {
-            case 0 -> frame = currentAnimation.get(4).getKeyFrame(stateTime, true);
-            case 1 -> frame = currentAnimation.get(3).getKeyFrame(stateTime, true);
-            case 2 -> frame = currentAnimation.get(2).getKeyFrame(stateTime, true);
-            case 3 -> frame = currentAnimation.get(1).getKeyFrame(stateTime, true);
-            case 4 -> frame = currentAnimation.get(0).getKeyFrame(stateTime, true);
+            case 0 -> frame = currentAnimation.get(4).getKeyFrame(stateTime, looping);
+            case 1 -> frame = currentAnimation.get(3).getKeyFrame(stateTime, looping);
+            case 2 -> frame = currentAnimation.get(2).getKeyFrame(stateTime, looping);
+            case 3 -> frame = currentAnimation.get(1).getKeyFrame(stateTime, looping);
+            case 4 -> frame = currentAnimation.get(0).getKeyFrame(stateTime, looping);
             case 5 -> {
-                frame = currentAnimation.get(1).getKeyFrame(stateTime, true);
+                frame = currentAnimation.get(1).getKeyFrame(stateTime, looping);
                 flip = -1;
             }
             case 6 -> {
-                frame = currentAnimation.get(2).getKeyFrame(stateTime, true);
+                frame = currentAnimation.get(2).getKeyFrame(stateTime, looping);
                 flip = -1;
             }
             case 7 -> {
-                frame = currentAnimation.get(3).getKeyFrame(stateTime, true);
+                frame = currentAnimation.get(3).getKeyFrame(stateTime, looping);
                 flip = -1;
             }
             default -> frame = new TextureRegion();
@@ -116,17 +141,33 @@ public class Player implements Drawable {
     }
 
 
+    public boolean isInteracting() {
+        return state == State.Interact && stateTime < animations.get("interact").get(0).getAnimationDuration();
+    }
+
     @Override
     public float getOpacity() {
         return 1f;
     }
 
+    @Override
     public float getGridX() {
         return gridX;
     }
 
+    @Override
     public float getGridY() {
         return gridY;
+    }
+
+    @Override
+    public float getHalfW() {
+        return FOOTPRINT_WIDTH / 2f;
+    }
+
+    @Override
+    public float getHalfH() {
+        return FOOTPRINT_HEIGHT / 2f;
     }
 
     public float getWorldX() {
@@ -137,11 +178,7 @@ public class Player implements Drawable {
         return Room.worldY(gridX, gridY);
     }
 
-    public static float getBodyWidth() {
-        return BODY_WIDTH;
-    }
-
-    public static float getBodyHeight() {
-        return BODY_HEIGHT;
+    public static float getSpriteHeight() {
+        return SPRITE_HEIGHT;
     }
 }

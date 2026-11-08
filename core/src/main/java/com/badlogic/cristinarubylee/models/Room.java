@@ -1,7 +1,7 @@
 package com.badlogic.cristinarubylee.models;
 
+import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.cristinarubylee.util.Config;
-import com.badlogic.cristinarubylee.util.Drawable;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Interpolation;
@@ -10,6 +10,18 @@ import com.badlogic.gdx.utils.Array;
 public class Room {
     // Rooms are located within a grid system
     private int gridX, gridY;
+    public static final int TILES = 3; // Floor is split into a square grid
+    // Props stand with their lowest visible pixel on this point: the front corner of a half-tile footprint, which is
+    // this far (grid units, along each axis) in front of the tile's center. Smaller footprints hang off this corner.
+    public static final float TILE_FOOT = 0.5f / TILES / 2f;
+
+    // Each room has a back wall along its -x edge and its -y edge. Walls sit inside the cell, so the floor you can
+    // stand on is inset from those edges, except through the doorway. All in grid units; tune with the debug overlay (DebugView).
+    public static final float WALL_THICKNESS = 0.14f;
+    public static final float DOOR_CENTER = 0.03f; // measured along the wall from its middle (negative is toward the back corner)
+    public static final float DOOR_HALF_WIDTH = 0.16f;
+    public static final int WALL_X = 1; // the wall along the -x edge
+    public static final int WALL_Y = 2; // the wall along the -y edge
 
     private Texture wallsTexture;
     private Texture floorTexture;
@@ -18,8 +30,11 @@ public class Room {
     private float floorOpacity = 1f;
 
     private static final float cx = 0, cy = 0; // Where room (0,0) is in the world
-    private static final float STEP_X_PX = 106f;
-    private static final float STEP_Y_PX = 53f;
+    // The top of the floor only, not the whole floor image (which also has the slab under it)
+    private static final float SURFACE_W_PX = 212f;
+    private static final float SURFACE_H_PX = 106f;
+    private static final float STEP_X_PX = SURFACE_W_PX / 2f;
+    private static final float STEP_Y_PX = SURFACE_H_PX / 2f;
     private static final float OFFSET_PX = 62f;
 
     private static final float stepX = STEP_X_PX / Config.PIXELS_PER_UNIT;
@@ -32,7 +47,8 @@ public class Room {
     private float slideProgress; // 0 - 1
 
     private float floorPxX() { return STEP_X_PX * (visY - visX) - floorTexture.getWidth() / 2f; }
-    private float floorPxY() { return -STEP_Y_PX * (visX + visY) - floorTexture.getHeight() / 2f; }
+    // The surface is at the top of the image, so its center is SURFACE_H_PX / 2 below the top
+    private float floorPxY() { return -STEP_Y_PX * (visX + visY) - (floorTexture.getHeight() - SURFACE_H_PX / 2f); }
     private static float snapPx(float px) { return Math.round(px) / Config.PIXELS_PER_UNIT; }
 
     private final Drawable walls = new Drawable() {
@@ -145,6 +161,27 @@ public class Room {
         return cy - stepY * (gridX + gridY);
     }
 
+    /** Offset from the room's center to the center of tile t (0 to TILES - 1), in grid units */
+    public static float tileOffset(int t) {
+        return (t + 0.5f) / TILES - 0.5f;
+    }
+
+    public float tileDrawX(int tileX, int tileY, float itemWidthPx) {
+        float gx = visX + tileOffset(tileX);
+        float gy = visY + tileOffset(tileY);
+        return snapPx(STEP_X_PX * (gy - gx) - itemWidthPx / 2f);
+    }
+
+    /**
+     * World y of the point a prop on this tile stands on, (reachX, reachY) grid units in front of the tile's
+     * center. The prop's lowest visible pixel is drawn here.
+     */
+    public float tileFootY(int tileX, int tileY, float reachX, float reachY) {
+        float gx = visX + tileOffset(tileX) + reachX;
+        float gy = visY + tileOffset(tileY) + reachY;
+        return snapPx(-STEP_Y_PX * (gx + gy));
+    }
+
     public float getWallOpacity() {
         return wallOpacity;
     }
@@ -162,6 +199,29 @@ public class Room {
     public void setOpacity(float opacity) {
         this.wallOpacity = opacity;
         this.floorOpacity = opacity;
+    }
+
+    /** Which back walls (WALL_X, WALL_Y bits) a box centered on (x, y) with half extents (hw, hh) touches in this room. */
+    public int wallsTouched(float x, float y, float hw, float hh) {
+        float ox = x - gridX, oy = y - gridY; // from this room's center
+        boolean inX = ox + hw > -0.5f && ox - hw < 0.5f;
+        boolean inY = oy + hh > -0.5f && oy - hh < 0.5f;
+        int touched = 0;
+        if (inY && ox + hw > -0.5f && ox - hw < -0.5f + WALL_THICKNESS) touched |= WALL_X;
+        if (inX && oy + hh > -0.5f && oy - hh < -0.5f + WALL_THICKNESS) touched |= WALL_Y;
+        return touched;
+    }
+
+    /** True if the box runs into this room's walls: it touches one anywhere but fully inside the doorway. */
+    public boolean blocks(float x, float y, float hw, float hh) {
+        int touched = wallsTouched(x, y, hw, hh);
+        if ((touched & WALL_X) != 0 && !fitsDoor(y - gridY, hh)) return true;
+        if ((touched & WALL_Y) != 0 && !fitsDoor(x - gridX, hw)) return true;
+        return false;
+    }
+
+    private static boolean fitsDoor(float along, float half) {
+        return along - half >= DOOR_CENTER - DOOR_HALF_WIDTH && along + half <= DOOR_CENTER + DOOR_HALF_WIDTH;
     }
 
     public boolean isSliding() {

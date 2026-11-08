@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.controllers;
 
+import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.math.MathUtils;
@@ -11,15 +12,12 @@ public class RoomController {
     // How far a drag has to go (0-1) for letting go to move the room
     private static final float COMMIT_AMOUNT = 0.5f;
 
-    // Each wall has one doorway, measured along the wall from its middle (negative is toward the back corner)
-    private static final float DOOR_CENTER = -0.04f;
-    private static final float DOOR_HALF_WIDTH = 0.2f;
-
     private final Array<Room> rooms = new Array<>();
     private final int rows;
     private final int cols;
     private final Room[] cells;
     private final Player player;
+    private Array<Interactable> solids = new Array<>();
 
     // Dragging only previews a move; nothing in the world changes until the drag is let go
     private Room dragged;
@@ -91,38 +89,58 @@ public class RoomController {
         return true;
     }
 
-    /** True if a square of half-size r centered on (x, y) is over rooms and not through a wall. */
-    public boolean canStand(float x, float y, float r) {
-        int x0 = MathUtils.floor(x - r + 0.5f), x1 = MathUtils.floor(x + r + 0.5f);
-        int y0 = MathUtils.floor(y - r + 0.5f), y1 = MathUtils.floor(y + r + 0.5f);
+    /** Items the player can't walk through. The array is shared, so items added later count too. */
+    public void setSolids(Array<Interactable> solids) {
+        this.solids = solids;
+    }
 
-        for (int i = x0; i <= x1; i++) {
-            for (int j = y0; j <= y1; j++) {
-                if (get(i, j) == null) return false;
+    /**
+     * True if a box centered on (x, y) with half extents (hw, hh) is over rooms, not stopped by a wall
+     * and not in an item. Each room decides about its own walls; this only knows which rooms exist.
+     */
+    public boolean canStand(float x, float y, float hw, float hh) {
+        for (int i = MathUtils.floor(x - hw + 0.5f); i <= MathUtils.floor(x + hw + 0.5f); i++) {
+            for (int j = MathUtils.floor(y - hh + 0.5f); j <= MathUtils.floor(y + hh + 0.5f); j++) {
+                Room room = get(i, j);
+                if (room == null || room.blocks(x, y, hw, hh)) return false;
             }
         }
 
-        boolean crossesX = x0 != x1;
-        boolean crossesY = y0 != y1;
-        if (crossesX && crossesY) return false; // no cutting corners
-        if (crossesX) return fitsDoorway(y - y0, r);
-        if (crossesY) return fitsDoorway(x - x0, r);
+        // A doorway has to lead into a room. If the room beyond it has moved away while the player is standing
+        // in the doorway, they aren't stuck: they can still walk out, they just can't step into a dead end.
+        if (inDeadEndDoorway(x, y, hw, hh) && !inDeadEndDoorway(player.getGridX(), player.getGridY(), hw, hh)) return false;
+
+        for (int i = 0; i < solids.size; i++) {
+            Interactable item = solids.get(i);
+            // An item the player is already overlapping doesn't block, so they can always walk out of it
+            if (item.blocks(x, y, hw, hh) && !item.blocks(player.getGridX(), player.getGridY(), hw, hh)) return false;
+        }
         return true;
     }
 
-    private static boolean fitsDoorway(float offset, float r) {
-        return offset - r >= DOOR_CENTER - DOOR_HALF_WIDTH && offset + r <= DOOR_CENTER + DOOR_HALF_WIDTH;
+    /** True if the box is inside a doorway whose other side is empty (no room there). */
+    private boolean inDeadEndDoorway(float x, float y, float hw, float hh) {
+        for (int i = MathUtils.floor(x - hw + 0.5f); i <= MathUtils.floor(x + hw + 0.5f); i++) {
+            for (int j = MathUtils.floor(y - hh + 0.5f); j <= MathUtils.floor(y + hh + 0.5f); j++) {
+                Room room = get(i, j);
+                if (room == null) continue;
+                int walls = room.wallsTouched(x, y, hw, hh);
+                if ((walls & Room.WALL_X) != 0 && get(i - 1, j) == null) return true;
+                if ((walls & Room.WALL_Y) != 0 && get(i, j - 1) == null) return true;
+            }
+        }
+        return false;
     }
 
     /** How many of the player's four corners are inside cell (gx, gy): 0 is clear, 4 is fully inside. */
     private int playerCornersIn(int gx, int gy) {
         float x = player.getGridX();
         float y = player.getGridY();
-        float r = Player.RADIUS;
         int count = 0;
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sy = -1; sy <= 1; sy += 2) {
-                if (MathUtils.floor(x + sx * r + 0.5f) == gx && MathUtils.floor(y + sy * r + 0.5f) == gy) count++;
+                if (MathUtils.floor(x + sx * player.getHalfW() + 0.5f) == gx
+                    && MathUtils.floor(y + sy * player.getHalfH() + 0.5f) == gy) count++;
             }
         }
         return count;

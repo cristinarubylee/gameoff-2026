@@ -1,4 +1,4 @@
-package com.badlogic.cristinarubylee.util;
+package com.badlogic.cristinarubylee.traits;
 
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 

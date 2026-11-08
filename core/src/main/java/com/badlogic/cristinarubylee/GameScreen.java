@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee;
 
 import com.badlogic.cristinarubylee.models.*;
+import com.badlogic.cristinarubylee.models.props.*;
 import com.badlogic.cristinarubylee.views.*;
 import com.badlogic.cristinarubylee.controllers.*;
 import com.badlogic.cristinarubylee.util.*;
@@ -31,7 +32,7 @@ public class GameScreen implements Screen {
     private float camX, camY;
     private float lastPx, lastPy;
     private boolean cameraInitialized = false;
-    private static final float CAM_PULL = 0.6f; // 0 = locked to room center, 1 = locked to the player
+    private static final float CAM_PULL = 0.85f; // 0 = locked to room center, 1 = locked to the player
     private static final float CAM_SMOOTH = 2f; // higher = snappier, lower = floatier
 
     private final Viewport viewport;
@@ -50,6 +51,8 @@ public class GameScreen implements Screen {
 
     private final TiltShiftFilter tiltShift = new TiltShiftFilter();
 
+    private static final int DEBUG_KEY = Input.Keys.SPACE;
+
     // Constants
     private final int rows = 5;
     private final int cols = 5;
@@ -61,12 +64,14 @@ public class GameScreen implements Screen {
     // Views
     private final WorldView worldView;
     private final ShiftDeviceView shiftDeviceView;
+    private final DebugView debugView;
 
     // Controllers
     private final RoomController roomController;
     private final RoomFader roomFader;
     private final PlayerController playerController;
     private final ShiftController shiftController;
+    private final InteractionController interactionController;
 
     public GameScreen(GDXRoot root) {
         this.root = root;
@@ -95,7 +100,20 @@ public class GameScreen implements Screen {
         roomFader.snap();
         playerController = new PlayerController(player, roomController);
 
+        Texture tile = new Texture("lectern.png");
+        Array<Interactable> interactables = new Array<>();
+//        interactables.add(new Lectern((rooms.get(0)), 0, 0, new Texture("lectern.png")));
+        for (int r = 0; r < 3; r++){
+            for (int c = 0; c < 3; c++){
+                Lectern l = new Lectern(rooms.get(0), r, c, tile);
+                interactables.add(l);
+            }
+        }
+        roomController.setSolids(interactables);
+        interactionController = new InteractionController(interactables, player);
+
         worldView = new WorldView(viewport);
+        debugView = new DebugView(viewport);
         shiftDeviceView = new ShiftDeviceView(roomController);
         shiftController = new ShiftController(roomController, shiftDeviceView);
 
@@ -104,12 +122,9 @@ public class GameScreen implements Screen {
 
     private static HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
-        Texture walkingTexture = new Texture("player/walk.png");
-        walkingTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        Texture idleTexture = new Texture("player/idle.png");
-        idleTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        playerSpritesheets.put("walking", new Spritesheet(walkingTexture, 5, 4, 0.15f));
-        playerSpritesheets.put("idle", new Spritesheet(idleTexture, 5, 4, 0.3f));
+        playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.15f));
+        playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
+        playerSpritesheets.put("interact", new Spritesheet(new Texture("player/interact.png"), 5, 4, 0.3f));
         return playerSpritesheets;
     }
 
@@ -151,7 +166,7 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
-        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT)) {
             shiftDeviceView.toggle();
         }
 
@@ -159,10 +174,17 @@ public class GameScreen implements Screen {
             restart();
         }
 
+        if (Gdx.input.isKeyJustPressed(DEBUG_KEY)) {
+            debugView.toggle();
+        }
+
         shiftController.update();
 
         boolean canWalk = !roomController.isBusy();
         playerController.update(delta, canWalk);
+
+        boolean canInteract = true;
+        interactionController.update(canInteract);
 
         roomController.update(delta);
         roomFader.update(delta);
@@ -174,7 +196,7 @@ public class GameScreen implements Screen {
         float roomX = Room.worldX(roomGx, roomGy);
         float roomY = Room.worldY(roomGx, roomGy);
         float px = player.getWorldX();
-        float py = player.getWorldY() + Player.getBodyHeight() / 2f;
+        float py = player.getWorldY() + Player.getSpriteHeight() / 2f;
         Room r = roomController.get(roomGx, roomGy);
         boolean playerRoomSliding = r == null || r.isSliding();
         float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
@@ -207,7 +229,8 @@ public class GameScreen implements Screen {
         worldFbo.begin();
         viewport.apply();
         ScreenUtils.clear(0.1f, 0.1f, 0, 1); // keep alpha at 1
-        worldView.render(batch, roomController.getRooms(), player);
+        worldView.render(batch, roomController.getRooms(), interactionController.getInteractables(), player);
+        debugView.render(roomController.getRooms(), interactionController.getInteractables(), player);
         worldFbo.end();
 
         // 2) Shift device into its own buffer, on a transparent background.
@@ -298,6 +321,7 @@ public class GameScreen implements Screen {
         worldFbo.dispose();
         uiFbo.dispose();
         tiltShift.dispose();
+        debugView.dispose();
         shiftDeviceView.dispose();
     }
 }

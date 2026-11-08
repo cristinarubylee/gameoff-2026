@@ -1,0 +1,95 @@
+package com.badlogic.cristinarubylee.models.props;
+
+import com.badlogic.cristinarubylee.models.Room;
+import com.badlogic.cristinarubylee.traits.Collidable;
+import com.badlogic.cristinarubylee.traits.Drawable;
+import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.Array;
+
+public abstract class Interactable implements Drawable, Collidable {
+    protected final Room room;
+    protected final int localX, localY;
+    protected final Texture tex;
+    private final Array<Runnable> triggers = new Array<>();
+
+    // Half extents of the footprint, in grid units. Centered on its tile.
+    private final float halfW, halfH;
+    // Pixels to draw the sprite lower than its foot point, for art with empty rows under its base. Set by the subclass.
+    private final int spriteOffsetPx;
+    private boolean solid = true;
+
+    protected Interactable(Room room, int localX, int localY, Texture tex) {
+        this(room, localX, localY, tex, 1f, 1f, 0);
+    }
+
+    /** width and height are the footprint in tiles: width along grid x, height along grid y. */
+    protected Interactable(Room room, int localX, int localY, Texture tex, float width, float height) {
+        this(room, localX, localY, tex, width, height, 0);
+    }
+
+    /**
+     * spriteOffsetPx moves the sprite down (positive) or up (negative), in sprite pixels. With 0 the bottom edge of
+     * the image stands on the foot point, so use it to account for empty rows under the base of the art.
+     */
+    protected Interactable(Room room, int localX, int localY, Texture tex, float width, float height, int spriteOffsetPx) {
+        this.room = room;
+        this.localX = localX;
+        this.localY = localY;
+        this.tex = tex;
+        this.halfW = width / Room.TILES / 2f;
+        this.halfH = height / Room.TILES / 2f;
+        this.spriteOffsetPx = spriteOffsetPx;
+    }
+
+    public void setSolid(boolean solid) { this.solid = solid; }
+
+    /** True if a box centered on (x, y) with half extents (hw, hh) is stopped by this item. */
+    public boolean blocks(float x, float y, float hw, float hh) {
+        return solid && overlaps(x, y, hw, hh);
+    }
+
+    private float reachX() { return Math.max(Room.TILE_FOOT, halfW); }
+    private float reachY() { return Math.max(Room.TILE_FOOT, halfH); }
+
+    @Override public float getGridX() { return room.getVisX() + Room.tileOffset(localX) + reachX() - halfW; }
+    @Override public float getGridY() { return room.getVisY() + Room.tileOffset(localY) + reachY() - halfH; }
+    @Override public float getHalfW() { return halfW; }
+    @Override public float getHalfH() { return halfH; }
+
+    public boolean isSolid() { return solid; }
+
+    /** World position of the point the sprite stands on: bottom-center of its lowest visible pixel (before spriteOffsetPx). */
+    public float getFootWorldX() {
+        return room.tileDrawX(localX, localY, tex.getWidth()) + tex.getWidth() / Config.PIXELS_PER_UNIT / 2f;
+    }
+
+    public float getFootWorldY() {
+        return room.tileFootY(localX, localY, reachX(), reachY());
+    }
+
+    public void addTrigger(Runnable r) { triggers.add(r); }
+    public void interact() { for (Runnable r : triggers) r.run(); }
+
+    @Override
+    public void draw(SpriteBatch batch) {
+        float x = room.tileDrawX(localX, localY, tex.getWidth());
+        float y = getFootWorldY() - spriteOffsetPx / Config.PIXELS_PER_UNIT;
+        batch.draw(tex, x, y, tex.getWidth() / Config.PIXELS_PER_UNIT, tex.getHeight() / Config.PIXELS_PER_UNIT);
+    }
+
+    /** Fades together with the room it sits in. */
+    @Override
+    public float getOpacity() {
+        return room.getFloorOpacity();
+    }
+
+    @Override
+    public float getDepth() {
+        return room.getGridX() + room.getGridY() + 0.5f
+            + 0.2f * (Room.tileOffset(localX) + Room.tileOffset(localY));
+    }
+
+    public abstract String getPrompt();
+}

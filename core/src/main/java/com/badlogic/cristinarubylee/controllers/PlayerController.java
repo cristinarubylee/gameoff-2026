@@ -19,6 +19,7 @@ public class PlayerController {
 
     public void update(float delta, boolean canMove) {
         player.tick(delta);
+        if (player.isInteracting()) return;
 
         int ix = 0, iy = 0;
         if (canMove) {
@@ -46,8 +47,8 @@ public class PlayerController {
         float x = player.getGridX();
         float y = player.getGridY();
         boolean moved = false;
-        if (rooms.canStand(x + dx, y, Player.RADIUS)) { x += dx; moved = true; }
-        if (rooms.canStand(x, y + dy, Player.RADIUS)) { y += dy; moved = true; }
+        if (rooms.canStand(x + dx, y, player.getHalfW(), player.getHalfH())) { x += dx; moved = true; }
+        if (rooms.canStand(x, y + dy, player.getHalfW(), player.getHalfH())) { y += dy; moved = true; }
         player.setGrid(x, y);
 
         player.setState(moved ? Player.State.Walking : Player.State.Idle);

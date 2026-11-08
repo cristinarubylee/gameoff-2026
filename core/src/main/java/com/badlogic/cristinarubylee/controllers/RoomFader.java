@@ -1,6 +1,5 @@
-package com.badlogic.cristinarubylee.util;
+package com.badlogic.cristinarubylee.controllers;
 
-import com.badlogic.cristinarubylee.controllers.RoomController;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
