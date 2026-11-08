@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.controllers.RoomController;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.GridPoint2;
@@ -41,6 +42,7 @@ public class ShiftDeviceView {
 
     // Recomputed every update so drawing and hit-testing use the same layout
     private float panelX, panelY, cell, gap, mapX, mapTop;
+    private int bufW, bufH; // size of the buffer this view draws into, in pixels
 
     public ShiftDeviceView(RoomController rooms) {
         this.rooms = rooms;
@@ -106,6 +108,7 @@ public class ShiftDeviceView {
         if (openAmount <= 0f) return; // fully hidden, skip drawing
 
         viewport.apply();
+        Gdx.gl.glViewport(0, 0, bufW, bufH); // exact buffer size, undoing apply()'s HiDPI scaling
         shapes.setProjectionMatrix(camera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
@@ -196,6 +199,8 @@ public class ShiftDeviceView {
     public void resize(float worldW, float worldH, int fboW, int fboH) {
         this.worldW = worldW;
         this.worldH = worldH;
+        this.bufW = fboW;
+        this.bufH = fboH;
         viewport.setWorldSize(worldW, worldH);
         viewport.update(fboW, fboH, true); // pinned to the buffer, not the window
         layout();

@@ -152,7 +152,7 @@ public class GameScreen implements Screen {
         float worldW = w / PPU;
         float worldH = h / PPU;
         // World stays in world units; screen bounds are pinned to the buffer's pixel size
-        // so viewport.apply() inside the fbo pass sets the correct GL viewport.
+        // so the camera is set up correctly; the GL viewport itself is set to the buffer size in render().
         viewport.setWorldSize(worldW, worldH);
         viewport.update(w, h, true);
         shiftDeviceView.resize(worldW, worldH, w, h);
@@ -247,6 +247,9 @@ public class GameScreen implements Screen {
         // 1) World into its low-res buffer.
         worldFbo.begin();
         viewport.apply();
+        // The buffer is sized in real pixels. viewport.apply() scales its GL viewport on HiDPI screens (Retina, browser
+        // zoom), so set it back to the exact buffer size.
+        Gdx.gl.glViewport(0, 0, fboW, fboH);
         ScreenUtils.clear(0.1f, 0.1f, 0, 1); // keep alpha at 1
         worldView.render(batch, roomController.getRooms(), interactionController.getInteractables(), player);
         debugView.render(roomController.getRooms(), interactionController.getInteractables(), player);
