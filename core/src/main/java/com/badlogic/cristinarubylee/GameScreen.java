@@ -174,6 +174,10 @@ public class GameScreen implements Screen {
             restart();
         }
 
+        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
+            cameraShake();
+        }
+
         if (Gdx.input.isKeyJustPressed(DEBUG_KEY)) {
             debugView.toggle();
         }
@@ -190,7 +194,15 @@ public class GameScreen implements Screen {
         roomFader.update(delta);
         shiftDeviceView.update(delta);
 
-        // Camera aimed towards rooms with slight player pull
+    // Shake offset for this frame
+        float shakeX = 0f, shakeY = 0f;
+        if (Rumble.getRumbleTimeLeft() > 0) {
+            Rumble.tick(delta);
+            shakeX = Rumble.getPos().x;
+            shakeY = Rumble.getPos().y;
+        }
+
+    // Camera aimed towards rooms with slight player pull
         int roomGx = Math.round(player.getGridX());
         int roomGy = Math.round(player.getGridY());
         float roomX = Room.worldX(roomGx, roomGy);
@@ -202,8 +214,10 @@ public class GameScreen implements Screen {
         float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
         float ty = playerRoomSliding ? py : roomY + (py - roomY) * CAM_PULL;
         if (!cameraInitialized) { // start on the target instead of swooping in
-            camX = tx; camY = ty;
-            lastPx = px; lastPy = py;
+            camX = tx;
+            camY = ty;
+            lastPx = px;
+            lastPy = py;
             cameraInitialized = true;
         }
         if (playerRoomSliding) {
@@ -218,12 +232,17 @@ public class GameScreen implements Screen {
         }
         lastPx = px;
         lastPy = py;
-        float sx = snap(camX), sy = snap(camY);
+
+        // Apply the shake on top, only for drawing
+        float finalX = camX + shakeX;
+        float finalY = camY + shakeY;
+        float sx = snap(camX + shakeX), sy = snap(camY + shakeY);
         camera.position.set(sx, sy, 0f);
         camera.update();
+
         // leftover sub-pixel movement, converted to whole window pixels
-        int offX = Math.round(-(camX - sx) * PPU * scale);
-        int offY = Math.round(-(camY - sy) * PPU * scale);
+        int offX = Math.round(-(finalX - sx) * PPU * scale);
+        int offY = Math.round(-(finalY - sy) * PPU * scale);
 
         // 1) World into its low-res buffer.
         worldFbo.begin();
@@ -269,6 +288,10 @@ public class GameScreen implements Screen {
         player.face(0, -1); // Have player face forward
         roomFader.snap();
         cameraInitialized = false;
+    }
+
+    private void cameraShake() {
+        Rumble.rumble(0.2f, 0.2f);
     }
 
     @Override
