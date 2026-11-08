@@ -2,28 +2,30 @@ package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.models.Player;
+import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.utils.Array;
 
 public class InteractionController {
     private Interactable focused;
-    private Array<Interactable> interactables = new Array<>();
-    private Player player;
+    private final RoomController rooms;
+    private final Player player;
     private final float REACH = 0.11f;
-    private static final float MIN_OPACITY = 0.5f;
 
-    public InteractionController(Array<Interactable> interactables, Player player){
-        this.interactables = interactables;
+    public InteractionController(RoomController rooms, Player player){
+        this.rooms = rooms;
         this.player = player;
     }
 
     public void update(boolean canAct) {
         focused = null;
         if (!canAct) return;
+        Room room = rooms.getPlayerRoom(); // only the room the player is in has anything to interact with
+        if (room == null) return;
         float best = REACH * REACH;
+        Array<Interactable> interactables = room.getProps();
         for (Interactable i : interactables) {
-            if (i.getOpacity() < MIN_OPACITY) continue; // in a faded-out room
             float d = i.distanceTo(player.getGridX(), player.getGridY());
             d *= d;
             if (d < best) { best = d; focused = i; }
@@ -38,9 +40,5 @@ public class InteractionController {
             focused.interact();
             player.setState(Player.State.Interact);
         }
-    }
-
-    public Array<Interactable> getInteractables() {
-        return interactables;
     }
 }

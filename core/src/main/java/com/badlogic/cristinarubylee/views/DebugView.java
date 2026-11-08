@@ -37,12 +37,14 @@ public class DebugView {
     }
 
     /** Call inside the world's buffer, after the world has been drawn. Does nothing while disabled. */
-    public void render(Array<Room> rooms, Array<Interactable> items, Player player) {
+    public void render(Array<Room> rooms, Player player) {
         if (!enabled) return;
 
         sr.setProjectionMatrix(viewport.getCamera().combined);
         sr.begin(ShapeRenderer.ShapeType.Line);
-        for (Interactable item : items) drawItem(item);
+        for (Room room : rooms) {
+            for (Interactable item : room.getProps()) drawItem(item);
+        }
         outline(player, Color.GREEN);
         for (Room room : rooms) drawWalls(room);
         sr.end();

@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.models;
 
+import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.gdx.graphics.Texture;
@@ -8,6 +9,9 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Array;
 
 public class Room {
+    public enum RoomType { PLAIN, LECTERN }
+    private RoomType type = RoomType.PLAIN;
+    public RoomType getType() { return type; }
     // Rooms are located within a grid system
     private int gridX, gridY;
     public static final int TILES = 3; // Floor is split into a square grid
@@ -42,6 +46,8 @@ public class Room {
 
     private static final float SLIDE_SECONDS = 0.3f;
     private boolean sliding = false;
+    private final Array<Interactable> props = new Array<>();
+    private float liftX, liftY; // extra draw offset in world units, used by the ending to raise the room
     private float visX, visY; // where the room is drawn, in grid units (trails the cell while sliding)
     private float fromX, fromY; // where the current slide started
     private float slideProgress; // 0 - 1
@@ -59,8 +65,8 @@ public class Room {
         @Override
         public void draw(SpriteBatch batch) {
             batch.draw(wallsTexture,
-                snapPx(floorPxX()),
-                snapPx(floorPxY() + OFFSET_PX),
+                snapPx(floorPxX()) + liftX,
+                snapPx(floorPxY() + OFFSET_PX) + liftY,
                 wallsTexture.getWidth() / Config.PIXELS_PER_UNIT,
                 wallsTexture.getHeight() / Config.PIXELS_PER_UNIT);
         }
@@ -78,8 +84,8 @@ public class Room {
         @Override
         public void draw(SpriteBatch batch) {
             batch.draw(floorTexture,
-                snapPx(floorPxX()),
-                snapPx(floorPxY()),
+                snapPx(floorPxX()) + liftX,
+                snapPx(floorPxY()) + liftY,
                 floorTexture.getWidth() / Config.PIXELS_PER_UNIT,
                 floorTexture.getHeight() / Config.PIXELS_PER_UNIT);
         }
@@ -89,9 +95,25 @@ public class Room {
         }
     };
 
+    /** Moves everything drawn for this room in world units. */
+    public void setLift(float x, float y) { liftX = x; liftY = y; }
+    public float getLiftX() { return liftX; }
+    public float getLiftY() { return liftY; }
+
+    /** Puts a prop in this room. Its position is a tile of this room, so it moves, fades and lifts with it. */
+    public void add(Interactable prop) {
+        prop.setRoom(this);
+        props.add(prop);
+    }
+
+    public Array<Interactable> getProps() {
+        return props;
+    }
+
     public void collectDrawables(Array<Drawable> drawables){
         drawables.add(walls);
         drawables.add(floor);
+        drawables.addAll(props);
     }
 
     public Room(int x, int y, Texture walls, Texture floor){
@@ -101,6 +123,11 @@ public class Room {
         visY = y;
         wallsTexture = walls;
         floorTexture = floor;
+    }
+
+    public Room(int x, int y, Texture walls, Texture floor, RoomType type){
+        this(x, y, walls, floor);
+        this.type = type;
     }
 
     public void update(float delta) {
@@ -215,13 +242,13 @@ public class Room {
     /** True if the box runs into this room's walls: it touches one anywhere but fully inside the doorway. */
     public boolean blocks(float x, float y, float hw, float hh) {
         int touched = wallsTouched(x, y, hw, hh);
-        if ((touched & WALL_X) != 0 && !fitsDoor(y - gridY, hh)) return true;
-        if ((touched & WALL_Y) != 0 && !fitsDoor(x - gridX, hw)) return true;
+        if ((touched & WALL_X) != 0 && exceedsDoorways(y - gridY, hh)) return true;
+        if ((touched & WALL_Y) != 0 && exceedsDoorways(x - gridX, hw)) return true;
         return false;
     }
 
-    private static boolean fitsDoor(float along, float half) {
-        return along - half >= DOOR_CENTER - DOOR_HALF_WIDTH && along + half <= DOOR_CENTER + DOOR_HALF_WIDTH;
+    private static boolean exceedsDoorways(float along, float half) {
+        return !(along - half >= DOOR_CENTER - DOOR_HALF_WIDTH) || !(along + half <= DOOR_CENTER + DOOR_HALF_WIDTH);
     }
 
     public boolean isSliding() {

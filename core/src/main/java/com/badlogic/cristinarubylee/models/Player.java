@@ -28,6 +28,7 @@ public class Player implements Drawable, Collidable {
 
     private final HashMap<String, List<Animation<TextureRegion>>> animations = new HashMap<>();
     private float gridX, gridY;
+    private float liftX, liftY; // extra draw offset in world units, set by the ending along with the room's lift
 
     /** Starts from north, clockwise (0-7) */
     private int direction = 4;
@@ -57,6 +58,8 @@ public class Player implements Drawable, Collidable {
         this.gridX = gridX;
         this.gridY = gridY;
     }
+
+    public void setLift(float x, float y) { liftX = x; liftY = y; }
 
     public void tick(float delta) {
         stateTime += delta;
@@ -137,7 +140,7 @@ public class Player implements Drawable, Collidable {
 
         float width = frame.getRegionWidth() / Config.PIXELS_PER_UNIT;
         float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
-        batch.draw(frame, getWorldX() - (width / 2f * flip), getWorldY(), width * flip, height);
+        batch.draw(frame, getWorldX() - (width / 2f * flip) + liftX, getWorldY() + liftY, width * flip, height);
     }
 
 

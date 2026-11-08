@@ -1,7 +1,6 @@
 package com.badlogic.cristinarubylee.views;
 
 import com.badlogic.cristinarubylee.models.*;
-import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -22,13 +21,10 @@ public class WorldView {
         this.viewport = viewport;
     }
 
-    public void render(SpriteBatch batch, Array<Room> rooms, Array<Interactable> interactables, Player player){
+    public void render(SpriteBatch batch, Array<Room> rooms, Player player){
         drawables.clear();
         for (Room r : rooms){
-            r.collectDrawables(drawables);
-        }
-        for (Interactable i : interactables){
-            drawables.add(i);
+            r.collectDrawables(drawables); // floor, walls and the room's props
         }
         drawables.add(player);
         drawables.sort(BY_DEPTH);

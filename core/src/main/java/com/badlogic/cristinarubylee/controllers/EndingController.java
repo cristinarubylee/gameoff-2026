@@ -1,0 +1,138 @@
+package com.badlogic.cristinarubylee.controllers;
+
+import com.badlogic.cristinarubylee.models.Player;
+import com.badlogic.cristinarubylee.models.Room;
+import com.badlogic.cristinarubylee.util.Config;
+import com.badlogic.cristinarubylee.util.Rumble;
+import com.badlogic.cristinarubylee.util.TiltShiftFilter;
+import com.badlogic.cristinarubylee.views.ShiftDeviceView;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.math.MathUtils;
+
+public class EndingController {
+    private enum Phase { PLAYING, PLACING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
+
+    private static final float RUMBLE_SECONDS = 1f; // the room shakes in place before it starts to rise
+    private static final float RISE_SECONDS = 3f;
+    private static final float RISE_DISTANCE = 10f; // world units
+    private static final float RUMBLE_POWER = 0.06f;
+    private static final float BLUR_SECONDS = 1f;
+    private static final float MAX_BLUR_RADIUS = 8f; // buffer pixels
+    private static final float TEXT_DELAY = 0.5f; // seconds after the blur starts before the text fades in
+    private static final float TEXT_FADE_SECONDS = 1f;
+    private static final float ANY_KEY_DELAY = 1f; // seconds before a key press moves on
+
+    private final Player player;
+    private final RoomController rooms;
+    private final ShiftDeviceView device;
+    private final TiltShiftFilter tiltShift;
+    private final Runnable onFinished;
+    private final float baseFocusHalf, baseBlurRadius; // tilt-shift settings to go back to on reset
+
+    private Phase phase = Phase.PLAYING;
+    private float phaseTime; // seconds spent in the current phase
+    private float lift = 0f;
+
+    public EndingController(Player player, RoomController rooms, ShiftDeviceView device,
+                            TiltShiftFilter tiltShift, Runnable onFinished) {
+        this.player = player;
+        this.rooms = rooms;
+        this.device = device;
+        this.tiltShift = tiltShift;
+        this.onFinished = onFinished;
+        baseFocusHalf = tiltShift.focusHalfHeight;
+        baseBlurRadius = tiltShift.maxRadius;
+    }
+
+    /** Called by a lectern. The lectern takes the device away and the ending starts. */
+    public void begin() {
+        if (phase != Phase.PLAYING) return;
+        device.close();
+        rooms.cancelDrag();
+        setPhase(Phase.PLACING_DEVICE);
+    }
+
+    public void reset() {
+        phase = Phase.PLAYING;
+        phaseTime = 0f;
+        lift = 0f;
+        for (Room room : rooms.getRooms()) room.setLift(0f, 0f);
+        tiltShift.focusHalfHeight = baseFocusHalf;
+        tiltShift.maxRadius = baseBlurRadius;
+    }
+
+    // What GameScreen needs to know
+
+    /** True when the player is in control: no ending has started */
+    public boolean isPlaying() { return phase == Phase.PLAYING; }
+    /** The shift device is taken away from the moment the ending begins */
+    public boolean isDeviceEnabled() { return phase == Phase.PLAYING; }
+    /** The room keeps fading with the player's position until the device has been placed */
+    public boolean fadesRooms() { return phase == Phase.PLAYING || phase == Phase.PLACING_DEVICE ;}
+    /** The camera stops following the player once the room starts to rise */
+    public boolean isCameraFrozen() { return phase == Phase.ROOM_RUMBLING || phase == Phase.ROOM_RISING || phase == Phase.TEXT; }
+    public boolean isRising() { return isCameraFrozen(); }
+    /** 0 until the text starts to show, then fades up to 1 */
+    public float getTextAlpha() {
+        return phase == Phase.TEXT ? MathUtils.clamp((phaseTime - TEXT_DELAY) / TEXT_FADE_SECONDS, 0f, 1f) : 0f;
+    }
+
+    public void update(float delta) {
+        if (phase == Phase.PLAYING) return;
+        phaseTime += delta;
+
+        switch (phase) {
+            case PLACING_DEVICE -> {
+                // Wait for the device to slide away and the interact animation to finish
+                if (device.isHidden() && !player.isInteracting() && !rooms.isAnySliding()) {
+                    // TODO: Have lectern sprite to show device
+                    Rumble.rumble(RUMBLE_POWER, RUMBLE_SECONDS + RISE_SECONDS); // keeps going while the room rises
+                    setPhase(Phase.ROOM_RUMBLING);
+                }
+            }
+            case ROOM_RUMBLING -> {
+                // Shake in place, then start to rise
+                if (phaseTime >= RUMBLE_SECONDS) setPhase(Phase.ROOM_RISING);
+            }
+            case ROOM_RISING -> {
+                float t = Math.min(1f, phaseTime / RISE_SECONDS);
+                lift = RISE_DISTANCE * t * t; // speeds up as it goes
+                if (t >= 1f) setPhase(Phase.TEXT);
+            }
+            case TEXT -> {
+                // Blur everything: no sharp band left in the tilt-shift
+                float b = Math.min(1f, phaseTime / BLUR_SECONDS);
+                tiltShift.focusHalfHeight = MathUtils.lerp(baseFocusHalf, -tiltShift.falloff, b);
+                tiltShift.maxRadius = MathUtils.lerp(baseBlurRadius, MAX_BLUR_RADIUS, b);
+                if (phaseTime >= ANY_KEY_DELAY && (Gdx.input.isKeyJustPressed(Input.Keys.ANY_KEY) || Gdx.input.justTouched())) {
+                    onFinished.run();
+                }
+            }
+            default -> { }
+        }
+        if (isRising()) liftPlayerRoom(delta);
+    }
+
+    /** Lifts the player's room by the rise height plus this frame's rumble. */
+    private void liftPlayerRoom(float delta) {
+        float shakeX = 0f, shakeY = 0f;
+        if (Rumble.getRumbleTimeLeft() > 0) {
+            Rumble.tick(delta);
+            shakeX = Rumble.getPos().x;
+            shakeY = Rumble.getPos().y;
+        }
+        float x = snap(shakeX), y = snap(lift + shakeY);
+        Room here = rooms.getPlayerRoom();
+        if (here != null) here.setLift(x, y);
+    }
+
+    private static float snap(float v) {
+        return Math.round(v * Config.PIXELS_PER_UNIT) / Config.PIXELS_PER_UNIT;
+    }
+
+    private void setPhase(Phase next) {
+        phase = next;
+        phaseTime = 0f;
+    }
+}

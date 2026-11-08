@@ -17,7 +17,6 @@ public class RoomController {
     private final int cols;
     private final Room[] cells;
     private final Player player;
-    private Array<Interactable> solids = new Array<>();
 
     // Dragging only previews a move; nothing in the world changes until the drag is let go
     private Room dragged;
@@ -56,6 +55,11 @@ public class RoomController {
         return outOfBounds(gridX, gridY) ? null : cells[index(gridX, gridY)];
     }
 
+    /** The room the player counts as being in, null over a gap. */
+    public Room getPlayerRoom() {
+        return get(getFocusCellX(), getFocusCellY());
+    }
+
     public Array<Room> getRooms() {
         return rooms;
     }
@@ -89,11 +93,6 @@ public class RoomController {
         return true;
     }
 
-    /** Items the player can't walk through. The array is shared, so items added later count too. */
-    public void setSolids(Array<Interactable> solids) {
-        this.solids = solids;
-    }
-
     /**
      * True if a box centered on (x, y) with half extents (hw, hh) is over rooms, not stopped by a wall
      * and not in an item. Each room decides about its own walls; this only knows which rooms exist.
@@ -103,6 +102,7 @@ public class RoomController {
             for (int j = MathUtils.floor(y - hh + 0.5f); j <= MathUtils.floor(y + hh + 0.5f); j++) {
                 Room room = get(i, j);
                 if (room == null || room.blocks(x, y, hw, hh)) return false;
+                if (propBlocks(room, x, y, hw, hh)) return false;
             }
         }
 
@@ -110,12 +110,17 @@ public class RoomController {
         // in the doorway, they aren't stuck: they can still walk out, they just can't step into a dead end.
         if (inDeadEndDoorway(x, y, hw, hh) && !inDeadEndDoorway(player.getGridX(), player.getGridY(), hw, hh)) return false;
 
-        for (int i = 0; i < solids.size; i++) {
-            Interactable item = solids.get(i);
-            // An item the player is already overlapping doesn't block, so they can always walk out of it
-            if (item.blocks(x, y, hw, hh) && !item.blocks(player.getGridX(), player.getGridY(), hw, hh)) return false;
-        }
         return true;
+    }
+
+    /** True if a prop in the room stops the box. A prop the player is already overlapping doesn't block, so they can always walk out of it. */
+    private boolean propBlocks(Room room, float x, float y, float hw, float hh) {
+        Array<Interactable> props = room.getProps();
+        for (int i = 0; i < props.size; i++) {
+            Interactable item = props.get(i);
+            if (item.blocks(x, y, hw, hh) && !item.blocks(player.getGridX(), player.getGridY(), hw, hh)) return true;
+        }
+        return false;
     }
 
     /** True if the box is inside a doorway whose other side is empty (no room there). */
@@ -277,5 +282,14 @@ public class RoomController {
 
     public float getFocusY() {
         return carrier != null ? carrier.getGridY() + carryOffY : player.getGridY();
+    }
+
+    /** The cell the player counts as being in. May be empty or out of bounds. */
+    public int getFocusCellX() {
+        return Math.round(getFocusX());
+    }
+
+    public int getFocusCellY() {
+        return Math.round(getFocusY());
     }
 }

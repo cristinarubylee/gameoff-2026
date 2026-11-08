@@ -65,6 +65,7 @@ public class GameScreen implements Screen {
     private final WorldView worldView;
     private final ShiftDeviceView shiftDeviceView;
     private final DebugView debugView;
+    private final EndingView endingView;
 
     // Controllers
     private final RoomController roomController;
@@ -72,6 +73,7 @@ public class GameScreen implements Screen {
     private final PlayerController playerController;
     private final ShiftController shiftController;
     private final InteractionController interactionController;
+    private final EndingController ending;
 
     public GameScreen(GDXRoot root) {
         this.root = root;
@@ -91,6 +93,10 @@ public class GameScreen implements Screen {
         for (int r = 0; r < rows; r ++){
             for (int c = 0; c < cols; c++){
                 if (r == 1 && c == 2) continue;
+                if (r == 0 && c == 0){
+                    rooms.add(new Room(r, c, walls, floor, Room.RoomType.LECTERN));
+                    continue;
+                }
                 rooms.add(new Room(r, c, walls, floor));
             }
         }
@@ -101,21 +107,18 @@ public class GameScreen implements Screen {
         playerController = new PlayerController(player, roomController);
 
         Texture tile = new Texture("lectern.png");
-        Array<Interactable> interactables = new Array<>();
-//        interactables.add(new Lectern((rooms.get(0)), 0, 0, new Texture("lectern.png")));
-        for (int r = 0; r < 3; r++){
-            for (int c = 0; c < 3; c++){
-                Lectern l = new Lectern(rooms.get(0), r, c, tile);
-                interactables.add(l);
-            }
-        }
-        roomController.setSolids(interactables);
-        interactionController = new InteractionController(interactables, player);
+        Lectern l = new Lectern(1, 1, tile);
+        l.addTrigger(this::beginEnding);
+        rooms.get(1).add(l);
+        interactionController = new InteractionController(roomController, player);
 
         worldView = new WorldView(viewport);
         debugView = new DebugView(viewport);
         shiftDeviceView = new ShiftDeviceView(roomController);
         shiftController = new ShiftController(roomController, shiftDeviceView);
+
+        endingView = new EndingView();
+        ending = new EndingController(player, roomController, shiftDeviceView, tiltShift, this::restart);
 
         rebuildBuffers(baseW, baseH);
     }
@@ -166,7 +169,7 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
-        if (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT)) {
+        if (ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
         }
 
@@ -184,59 +187,64 @@ public class GameScreen implements Screen {
 
         shiftController.update();
 
-        boolean canWalk = !roomController.isBusy();
+        boolean playing = ending.isPlaying();
+        boolean canWalk = playing && !roomController.isBusy();
         playerController.update(delta, canWalk);
 
-        boolean canInteract = true;
-        interactionController.update(canInteract);
+        interactionController.update(playing);
 
         roomController.update(delta);
-        roomFader.update(delta);
+        if (ending.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
         shiftDeviceView.update(delta);
+        ending.update(delta);
 
-    // Shake offset for this frame
+        // The player is lifted with the room it stands in
+        Room here = roomController.getPlayerRoom();
+        player.setLift(here != null ? here.getLiftX() : 0f, here != null ? here.getLiftY() : 0f);
+
+        // Shake offset for this frame. While the room rises, the ending uses the rumble for the room instead.
         float shakeX = 0f, shakeY = 0f;
-        if (Rumble.getRumbleTimeLeft() > 0) {
+        if (!ending.isRising() && Rumble.getRumbleTimeLeft() > 0) {
             Rumble.tick(delta);
             shakeX = Rumble.getPos().x;
             shakeY = Rumble.getPos().y;
         }
 
-    // Camera aimed towards rooms with slight player pull
-        int roomGx = Math.round(player.getGridX());
-        int roomGy = Math.round(player.getGridY());
-        float roomX = Room.worldX(roomGx, roomGy);
-        float roomY = Room.worldY(roomGx, roomGy);
-        float px = player.getWorldX();
-        float py = player.getWorldY() + Player.getSpriteHeight() / 2f;
-        Room r = roomController.get(roomGx, roomGy);
-        boolean playerRoomSliding = r == null || r.isSliding();
-        float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
-        float ty = playerRoomSliding ? py : roomY + (py - roomY) * CAM_PULL;
-        if (!cameraInitialized) { // start on the target instead of swooping in
-            camX = tx;
-            camY = ty;
+        // Camera aimed towards rooms with slight player pull
+        if (!ending.isCameraFrozen()) { // once frozen, the camera stays where it is
+            Room r = roomController.getPlayerRoom();
+            float roomX = r != null ? Room.worldX(r.getGridX(), r.getGridY()) : 0f;
+            float roomY = r != null ? Room.worldY(r.getGridX(), r.getGridY()) : 0f;
+            float px = player.getWorldX();
+            float py = player.getWorldY() + Player.getSpriteHeight() / 2f;
+            boolean playerRoomSliding = r == null || r.isSliding();
+            float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
+            float ty = playerRoomSliding ? py : roomY + (py - roomY) * CAM_PULL;
+            if (!cameraInitialized) { // start on the target instead of swooping in
+                camX = tx;
+                camY = ty;
+                lastPx = px;
+                lastPy = py;
+                cameraInitialized = true;
+            }
+            if (playerRoomSliding) {
+                // ride along: move the camera by exactly what the player moved this frame
+                camX += px - lastPx;
+                camY += py - lastPy;
+            } else {
+                // frame-rate independent exponential smoothing
+                float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
+                camX += (tx - camX) * k;
+                camY += (ty - camY) * k;
+            }
             lastPx = px;
             lastPy = py;
-            cameraInitialized = true;
         }
-        if (playerRoomSliding) {
-            // ride along: move the camera by exactly what the player moved this frame
-            camX += px - lastPx;
-            camY += py - lastPy;
-        } else {
-            // frame-rate independent exponential smoothing
-            float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
-            camX += (tx - camX) * k;
-            camY += (ty - camY) * k;
-        }
-        lastPx = px;
-        lastPy = py;
 
         // Apply the shake on top, only for drawing
         float finalX = camX + shakeX;
         float finalY = camY + shakeY;
-        float sx = snap(camX + shakeX), sy = snap(camY + shakeY);
+        float sx = snap(finalX), sy = snap(finalY);
         camera.position.set(sx, sy, 0f);
         camera.update();
 
@@ -251,14 +259,15 @@ public class GameScreen implements Screen {
         // zoom), so set it back to the exact buffer size.
         Gdx.gl.glViewport(0, 0, fboW, fboH);
         ScreenUtils.clear(0.1f, 0.1f, 0, 1); // keep alpha at 1
-        worldView.render(batch, roomController.getRooms(), interactionController.getInteractables(), player);
-        debugView.render(roomController.getRooms(), interactionController.getInteractables(), player);
+        worldView.render(batch, roomController.getRooms(), player);
+        debugView.render(roomController.getRooms(), player);
         worldFbo.end();
 
         // 2) Shift device into its own buffer, on a transparent background.
         uiFbo.begin();
         ScreenUtils.clear(0, 0, 0, 0);
         shiftDeviceView.render(player);
+        endingView.render(batch, fboW, fboH, ending.getTextAlpha());
         uiFbo.end();
 
         // 3) Blit to the window at an integer scale: world through the tilt-shift filter
@@ -289,8 +298,16 @@ public class GameScreen implements Screen {
     private void restart() {
         player.setGrid(0 ,0);
         player.face(0, -1); // Have player face forward
+
+        ending.reset();
+
         roomFader.snap();
         cameraInitialized = false;
+    }
+
+    /** Called by a lectern. Goes through here because the lecterns are made before the ending exists. */
+    private void beginEnding() {
+        ending.begin();
     }
 
     private void cameraShake() {
@@ -347,6 +364,7 @@ public class GameScreen implements Screen {
         worldFbo.dispose();
         uiFbo.dispose();
         tiltShift.dispose();
+        endingView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();
     }

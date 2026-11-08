@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
 
 public abstract class Interactable implements Drawable, Collidable {
-    protected final Room room;
+    protected Room room; // set by Room.add; a prop is only a prop once it belongs to a room
     protected final int localX, localY;
     protected final Texture tex;
     private final Array<Runnable> triggers = new Array<>();
@@ -20,21 +20,20 @@ public abstract class Interactable implements Drawable, Collidable {
     private final int spriteOffsetPx;
     private boolean solid = true;
 
-    protected Interactable(Room room, int localX, int localY, Texture tex) {
-        this(room, localX, localY, tex, 1f, 1f, 0);
+    protected Interactable(int localX, int localY, Texture tex) {
+        this(localX, localY, tex, 1f, 1f, 0);
     }
 
     /** width and height are the footprint in tiles: width along grid x, height along grid y. */
-    protected Interactable(Room room, int localX, int localY, Texture tex, float width, float height) {
-        this(room, localX, localY, tex, width, height, 0);
+    protected Interactable(int localX, int localY, Texture tex, float width, float height) {
+        this(localX, localY, tex, width, height, 0);
     }
 
     /**
      * spriteOffsetPx moves the sprite down (positive) or up (negative), in sprite pixels. With 0 the bottom edge of
      * the image stands on the foot point, so use it to account for empty rows under the base of the art.
      */
-    protected Interactable(Room room, int localX, int localY, Texture tex, float width, float height, int spriteOffsetPx) {
-        this.room = room;
+    protected Interactable(int localX, int localY, Texture tex, float width, float height, int spriteOffsetPx) {
         this.localX = localX;
         this.localY = localY;
         this.tex = tex;
@@ -42,6 +41,9 @@ public abstract class Interactable implements Drawable, Collidable {
         this.halfH = height / Room.TILES / 2f;
         this.spriteOffsetPx = spriteOffsetPx;
     }
+
+    /** Called by Room.add. Nothing else should need it. */
+    public void setRoom(Room room) { this.room = room; }
 
     public void setSolid(boolean solid) { this.solid = solid; }
 
@@ -76,7 +78,7 @@ public abstract class Interactable implements Drawable, Collidable {
     public void draw(SpriteBatch batch) {
         float x = room.tileDrawX(localX, localY, tex.getWidth());
         float y = getFootWorldY() - spriteOffsetPx / Config.PIXELS_PER_UNIT;
-        batch.draw(tex, x, y, tex.getWidth() / Config.PIXELS_PER_UNIT, tex.getHeight() / Config.PIXELS_PER_UNIT);
+        batch.draw(tex, x + room.getLiftX(), y + room.getLiftY(), tex.getWidth() / Config.PIXELS_PER_UNIT, tex.getHeight() / Config.PIXELS_PER_UNIT);
     }
 
     /** Fades together with the room it sits in. */

@@ -5,6 +5,7 @@ import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.GridPoint2;
@@ -51,9 +52,13 @@ public class ShiftDeviceView {
 
     public void toggle() { open = !open; }
 
+    public void close() { open = false; }
+
     public boolean isOpen() { return open; }
 
     public boolean isFullyOpen() { return open && openAmount >= 1f; }
+
+    public boolean isHidden() { return !open && openAmount <= 0f; }
 
     public float getCellSize() { return cell; }
 
@@ -128,10 +133,10 @@ public class ShiftDeviceView {
         Array<Room> list = rooms.getRooms();
         for (int i = 0; i < list.size; i++) {
             Room r = list.get(i);
-            shapes.setColor(0.2f, 0.3f, 0.2f, 1f);
+            shapes.setColor(colorFor(r.getType()));
             shapes.rect(slotX(r.getVisY()), slotY(r.getVisX()), slotSize(), slotSize());
             if (rooms.canDrag(r.getGridX(), r.getGridY())) {
-                shapes.setColor(0.6f, 0.5f, 0.25f, 1f); // opaque: ShapeRenderer blending is off by default
+                shapes.setColor(colorFor(r.getType()));
                 frame(r.getVisX(), r.getVisY(), 0.04f);
             }
         }
@@ -189,6 +194,12 @@ public class ShiftDeviceView {
         shapes.rect(x + s - t, y + t, t, s - 2 * t);
     }
 
+    private static Color colorFor(Room.RoomType t){
+        return switch (t) {
+            case LECTERN -> new Color(0.0f, 0.25f, 0.4f, 1f);
+            default -> new Color(0.2f, 0.3f, 0.2f, 1f);
+        };
+    }
     /**
      * Called when the off-screen buffer is (re)created.
      * @param worldW visible width in world units

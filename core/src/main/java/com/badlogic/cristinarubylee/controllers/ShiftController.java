@@ -33,8 +33,8 @@ public class ShiftController {
     public void update() {
         boolean open = view.isOpen();
         if (open && !wasOpen) {
-            cursorX = MathUtils.clamp(Math.round(rooms.getFocusX()), 0, rooms.getRows() - 1);
-            cursorY = MathUtils.clamp(Math.round(rooms.getFocusY()), 0, rooms.getCols() - 1);
+            cursorX = MathUtils.clamp(rooms.getFocusCellX(), 0, rooms.getRows() - 1);
+            cursorY = MathUtils.clamp(rooms.getFocusCellY(), 0, rooms.getCols() - 1);
         }
         wasOpen = open;
 
