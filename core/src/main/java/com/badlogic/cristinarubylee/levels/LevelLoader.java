@@ -70,7 +70,7 @@ public final class LevelLoader {
                 cells[x][y] = switch (row[y]) {
                     case "." -> null;
                     case "P" -> Room.RoomType.PLAIN;
-                    case "L" -> Room.RoomType.LECTERN;
+                    case "L" -> Room.RoomType.UNMOVABLE;
                     default -> throw error(source, -1, "room row " + (x + 1) + ": unknown symbol '" + row[y] + "'");
                 };
             }

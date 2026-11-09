@@ -10,8 +10,8 @@ public class RoomFader {
     private static final float REST_OPACITY = 0.06f;
     private static final float APPROACH_OPACITY = 0.2f;
     private static final float SMOOTHING = 4f;
-    private static final float HEADING_START = 0.05f;
-    private static final float HEADING_FULL = 0.45f;
+    private static final float HEADING_START = 0.02f;
+    private static final float HEADING_FULL = 0.6f;
     private static final float HANDOVER = 0.08f; // half-width of the zone around a wall where the player is "in" both rooms
 
     private final RoomController rooms;

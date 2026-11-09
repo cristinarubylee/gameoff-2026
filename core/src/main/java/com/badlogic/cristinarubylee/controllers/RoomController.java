@@ -195,6 +195,7 @@ public class RoomController {
     /** True if the dragged room has an empty cell in direction (dx, dy). */
     public boolean canDragToward(int dx, int dy) {
         if (dragged == null || (dx == 0 && dy == 0)) return false;
+        if (dragged.getType() == Room.RoomType.UNMOVABLE) return false;
         int nx = dragged.getGridX() + dx;
         int ny = dragged.getGridY() + dy;
         return !outOfBounds(nx, ny) && cells[index(nx, ny)] == null;
