@@ -1,16 +1,72 @@
 package com.badlogic.cristinarubylee;
 
+import com.badlogic.cristinarubylee.levels.LevelData;
+import com.badlogic.cristinarubylee.levels.LevelLoader;
 import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.Array;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class GDXRoot extends Game {
+    private static final int SELECTOR = -1;
+    private static final int NOTHING = -2;
+
     public SpriteBatch batch;
+    private Array<LevelData> levels;
+    private int lastLevel = 0; // the level the selector highlights
+    private int pending = NOTHING; // screen change asked for during a frame, done before the next one
 
     @Override
     public void create() {
         batch = new SpriteBatch();
+        levels = LevelLoader.loadAll();
+        setScreen(new LevelSelectScreen(this));
+    }
 
-        setScreen(new GameScreen(this));
+    public Array<LevelData> getLevels() {
+        return levels;
+    }
+
+    public int getLastLevel() {
+        return lastLevel;
+    }
+
+    /** Starts a level (index into getLevels). Takes effect before the next frame. */
+    public void playLevel(int index) {
+        pending = index;
+    }
+
+    /** Goes to the level after this one, or back to the first after the last. */
+    public void nextLevel(int current) {
+        playLevel((current + 1) % levels.size);
+    }
+
+    public void showSelector() {
+        pending = SELECTOR;
+    }
+
+    @Override
+    public void render() {
+        // Screens ask for a change from inside their own render, so the switch waits until it is over
+        if (pending != NOTHING) {
+            Screen old = getScreen();
+            if (pending == SELECTOR) {
+                setScreen(new LevelSelectScreen(this));
+            } else {
+                lastLevel = pending;
+                setScreen(new GameScreen(this, pending));
+            }
+            pending = NOTHING;
+            if (old != null) old.dispose();
+        }
+        super.render();
+    }
+
+    @Override
+    public void dispose() {
+        Screen screen = getScreen();
+        super.dispose();
+        if (screen != null) screen.dispose();
     }
 }

@@ -15,7 +15,7 @@ public class EndingController {
 
     private static final float RUMBLE_SECONDS = 1f; // the room shakes in place before it starts to rise
     private static final float RISE_SECONDS = 3f;
-    private static final float RISE_DISTANCE = 10f; // world units
+    private static final float RISE_MARGIN = 1f; // extra world units so the room is fully gone, not just touching the edge
     private static final float RUMBLE_POWER = 0.06f;
     private static final float BLUR_SECONDS = 1f;
     private static final float MAX_BLUR_RADIUS = 8f; // buffer pixels
@@ -33,6 +33,7 @@ public class EndingController {
     private Phase phase = Phase.PLAYING;
     private float phaseTime; // seconds spent in the current phase
     private float lift = 0f;
+    private float riseDistance = 10f; // world units; set from the visible height so the room always leaves the screen
 
     public EndingController(Player player, RoomController rooms, ShiftDeviceView device,
                             TiltShiftFilter tiltShift, Runnable onFinished) {
@@ -60,6 +61,11 @@ public class EndingController {
         for (Room room : rooms.getRooms()) room.setLift(0f, 0f);
         tiltShift.focusHalfHeight = baseFocusHalf;
         tiltShift.maxRadius = baseBlurRadius;
+    }
+
+    /** How tall the screen is in world units. The room rises this far, which takes it off the top of the screen. */
+    public void setViewHeight(float worldUnits) {
+        riseDistance = worldUnits + RISE_MARGIN;
     }
 
     // What GameScreen needs to know
@@ -97,7 +103,7 @@ public class EndingController {
             }
             case ROOM_RISING -> {
                 float t = Math.min(1f, phaseTime / RISE_SECONDS);
-                lift = RISE_DISTANCE * t * t; // speeds up as it goes
+                lift = riseDistance * t * t; // speeds up as it goes
                 if (t >= 1f) setPhase(Phase.TEXT);
             }
             case TEXT -> {

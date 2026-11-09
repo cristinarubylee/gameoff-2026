@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee;
 
+import com.badlogic.cristinarubylee.levels.LevelData;
 import com.badlogic.cristinarubylee.models.*;
 import com.badlogic.cristinarubylee.models.props.*;
 import com.badlogic.cristinarubylee.views.*;
@@ -53,9 +54,11 @@ public class GameScreen implements Screen {
 
     private static final int DEBUG_KEY = Input.Keys.SPACE;
 
-    // Constants
-    private final int rows = 5;
-    private final int cols = 5;
+    // The level being played
+    private final int levelIndex;
+    private final LevelData level;
+    private final int rows, cols;
+    private final Array<Texture> textures = new Array<>(); // everything this screen loaded, disposed with it
 
     // Models
     private final Player player;
@@ -75,8 +78,12 @@ public class GameScreen implements Screen {
     private final InteractionController interactionController;
     private final EndingController ending;
 
-    public GameScreen(GDXRoot root) {
+    public GameScreen(GDXRoot root, int levelIndex) {
         this.root = root;
+        this.levelIndex = levelIndex;
+        this.level = root.getLevels().get(levelIndex);
+        this.rows = level.rows;
+        this.cols = level.cols;
 
         baseW = Math.round(Config.WORLD_WIDTH * PPU);
         baseH = Math.round(Config.WORLD_HEIGHT * PPU);
@@ -86,18 +93,14 @@ public class GameScreen implements Screen {
         batch = root.batch;
 
         HashMap<String, Spritesheet> playerSpritesheets = getStringSpritesheetHashMap();
-        player = new Player(0f, 0f, playerSpritesheets);
+        player = new Player(level.startX, level.startY, playerSpritesheets);
 
-        Texture walls = new Texture("walls.png");
-        Texture floor = new Texture("floor.png");
-        for (int r = 0; r < rows; r ++){
-            for (int c = 0; c < cols; c++){
-                if (r == 1 && c == 2) continue;
-                if (r == 0 && c == 0){
-                    rooms.add(new Room(r, c, walls, floor, Room.RoomType.LECTERN));
-                    continue;
-                }
-                rooms.add(new Room(r, c, walls, floor));
+        Texture walls = load("walls.png");
+        Texture floor = load("floor.png");
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                Room.RoomType type = level.cells[r][c];
+                if (type != null) rooms.add(new Room(r, c, walls, floor, type));
             }
         }
 
@@ -106,10 +109,15 @@ public class GameScreen implements Screen {
         roomFader.snap();
         playerController = new PlayerController(player, roomController);
 
-        Texture tile = new Texture("lectern.png");
-        Lectern l = new Lectern(1, 1, tile);
-        l.addTrigger(this::beginEnding);
-        rooms.get(1).add(l);
+        Texture lectern = load("lectern.png");
+        for (LevelData.Prop p : level.props) {
+            Room room = roomController.get(p.roomX, p.roomY);
+            if (p.type.equals("lectern")) {
+                Lectern l = new Lectern(p.tileX, p.tileY, lectern);
+                l.addTrigger(this::beginEnding); // every lectern ends the level
+                room.add(l);
+            }
+        }
         interactionController = new InteractionController(roomController, player);
 
         worldView = new WorldView(viewport);
@@ -118,16 +126,23 @@ public class GameScreen implements Screen {
         shiftController = new ShiftController(roomController, shiftDeviceView);
 
         endingView = new EndingView();
-        ending = new EndingController(player, roomController, shiftDeviceView, tiltShift, this::restart);
+        ending = new EndingController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
 
         rebuildBuffers(baseW, baseH);
     }
 
-    private static HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
+    /** Loads a texture that is disposed along with this screen. */
+    private Texture load(String path) {
+        Texture t = new Texture(path);
+        textures.add(t);
+        return t;
+    }
+
+    private HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
-        playerSpritesheets.put("walking", new Spritesheet(new Texture("player/walk.png"), 5, 4, 0.15f));
-        playerSpritesheets.put("idle", new Spritesheet(new Texture("player/idle.png"), 5, 4, 0.3f));
-        playerSpritesheets.put("interact", new Spritesheet(new Texture("player/interact.png"), 5, 4, 0.3f));
+        playerSpritesheets.put("walking", new Spritesheet(load("player/walk.png"), 5, 4, 0.15f));
+        playerSpritesheets.put("idle", new Spritesheet(load("player/idle.png"), 5, 4, 0.3f));
+        playerSpritesheets.put("interact", new Spritesheet(load("player/interact.png"), 5, 4, 0.3f));
         return playerSpritesheets;
     }
 
@@ -159,7 +174,9 @@ public class GameScreen implements Screen {
         viewport.setWorldSize(worldW, worldH);
         viewport.update(w, h, true);
         shiftDeviceView.resize(worldW, worldH, w, h);
+        ending.setViewHeight(worldH);
     }
+
 
     @Override
     public void show() {
@@ -174,7 +191,11 @@ public class GameScreen implements Screen {
         }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
-            restart();
+            root.playLevel(levelIndex); // start the level over
+        }
+
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && !shiftDeviceView.isOpen()) { // Escape also cancels in the device
+            root.showSelector();
         }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
@@ -295,16 +316,6 @@ public class GameScreen implements Screen {
         batch.end();
     }
 
-    private void restart() {
-        player.setGrid(0 ,0);
-        player.face(0, -1); // Have player face forward
-
-        ending.reset();
-
-        roomFader.snap();
-        cameraInitialized = false;
-    }
-
     /** Called by a lectern. Goes through here because the lecterns are made before the ending exists. */
     private void beginEnding() {
         ending.begin();
@@ -367,5 +378,6 @@ public class GameScreen implements Screen {
         endingView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();
+        for (Texture t : textures) t.dispose();
     }
 }

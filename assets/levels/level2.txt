@@ -1,0 +1,9 @@
+start 0 0
+
+rooms
+P P P .
+P . P P
+P P L P
+. P P P
+
+lectern 2 2 1 1
