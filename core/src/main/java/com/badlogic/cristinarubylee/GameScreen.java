@@ -59,6 +59,7 @@ public class GameScreen implements Screen {
     private final LevelData level;
     private final int rows, cols;
     private final Array<Texture> textures = new Array<>(); // everything this screen loaded, disposed with it
+    private Texture black; // 1x1, stretched over the window to fade the screen in from black
 
     // Models
     private final Player player;
@@ -76,7 +77,7 @@ public class GameScreen implements Screen {
     private final PlayerController playerController;
     private final ShiftController shiftController;
     private final InteractionController interactionController;
-    private final EndingController ending;
+    private final LevelTransitionController ending;
 
     public GameScreen(GDXRoot root, int levelIndex) {
         this.root = root;
@@ -126,7 +127,13 @@ public class GameScreen implements Screen {
         shiftController = new ShiftController(roomController, shiftDeviceView);
 
         endingView = new EndingView();
-        ending = new EndingController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
+        Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        pixel.setColor(Color.WHITE);
+        pixel.fill();
+        black = new Texture(pixel);
+        textures.add(black);
+        pixel.dispose();
+        ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
 
         rebuildBuffers(baseW, baseH);
     }
@@ -176,7 +183,6 @@ public class GameScreen implements Screen {
         shiftDeviceView.resize(worldW, worldH, w, h);
         ending.setViewHeight(worldH);
     }
-
 
     @Override
     public void show() {
@@ -313,6 +319,14 @@ public class GameScreen implements Screen {
             blitX, blitY, blitW, blitH,
             0, 0, fboW, fboH,
             false, true);
+
+        // Fade in from black at the start of a level
+        float fade = ending.getFadeAlpha();
+        if (fade > 0f) {
+            batch.setColor(0f, 0f, 0f, fade);
+            batch.draw(black, 0, 0, screenW, screenH);
+            batch.setColor(Color.WHITE);
+        }
         batch.end();
     }
 

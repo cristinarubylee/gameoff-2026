@@ -10,10 +10,13 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.MathUtils;
 
-public class EndingController {
-    private enum Phase { PLAYING, PLACING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
+public class LevelTransitionController {
+    private enum Phase { INTRO, PLAYING, PLACING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
 
     private static final float RUMBLE_SECONDS = 1f; // the room shakes in place before it starts to rise
+    private static final float INTRO_SECONDS = 3; // the level starts with the room rising up into place
+    private static final float INTRO_FADE_SECONDS = 1.5f; // the screen fades in from black over the start of the intro
+    private static final float INTRO_RUMBLE_POWER = 0.04f; // fades out as the room settles
     private static final float RISE_SECONDS = 3f;
     private static final float RISE_MARGIN = 1f; // extra world units so the room is fully gone, not just touching the edge
     private static final float RUMBLE_POWER = 0.06f;
@@ -30,13 +33,13 @@ public class EndingController {
     private final Runnable onFinished;
     private final float baseFocusHalf, baseBlurRadius; // tilt-shift settings to go back to on reset
 
-    private Phase phase = Phase.PLAYING;
+    private Phase phase = Phase.INTRO;
     private float phaseTime; // seconds spent in the current phase
     private float lift = 0f;
     private float riseDistance = 10f; // world units; set from the visible height so the room always leaves the screen
 
-    public EndingController(Player player, RoomController rooms, ShiftDeviceView device,
-                            TiltShiftFilter tiltShift, Runnable onFinished) {
+    public LevelTransitionController(Player player, RoomController rooms, ShiftDeviceView device,
+                                     TiltShiftFilter tiltShift, Runnable onFinished) {
         this.player = player;
         this.rooms = rooms;
         this.device = device;
@@ -44,6 +47,7 @@ public class EndingController {
         this.onFinished = onFinished;
         baseFocusHalf = tiltShift.focusHalfHeight;
         baseBlurRadius = tiltShift.maxRadius;
+        Rumble.rumble(INTRO_RUMBLE_POWER, INTRO_SECONDS);
     }
 
     /** Called by a lectern. The lectern takes the device away and the ending starts. */
@@ -55,7 +59,8 @@ public class EndingController {
     }
 
     public void reset() {
-        phase = Phase.PLAYING;
+        phase = Phase.INTRO;
+        Rumble.rumble(INTRO_RUMBLE_POWER, INTRO_SECONDS);
         phaseTime = 0f;
         lift = 0f;
         for (Room room : rooms.getRooms()) room.setLift(0f, 0f);
@@ -78,7 +83,12 @@ public class EndingController {
     public boolean fadesRooms() { return phase == Phase.PLAYING || phase == Phase.PLACING_DEVICE ;}
     /** The camera stops following the player once the room starts to rise */
     public boolean isCameraFrozen() { return phase == Phase.ROOM_RUMBLING || phase == Phase.ROOM_RISING || phase == Phase.TEXT; }
-    public boolean isRising() { return isCameraFrozen(); }
+    /** True while the player's room is being moved (coming up at the start, or rising at the end). The rumble shakes that room, not the camera. */
+    public boolean isRising() { return phase == Phase.INTRO || isCameraFrozen(); }
+    /** How black the screen is: 1 at the very start of a level, down to 0 once the intro has faded in. */
+    public float getFadeAlpha() {
+        return phase == Phase.INTRO ? 1f - MathUtils.clamp(phaseTime / INTRO_FADE_SECONDS, 0f, 1f) : 0f;
+    }
     /** 0 until the text starts to show, then fades up to 1 */
     public float getTextAlpha() {
         return phase == Phase.TEXT ? MathUtils.clamp((phaseTime - TEXT_DELAY) / TEXT_FADE_SECONDS, 0f, 1f) : 0f;
@@ -89,6 +99,17 @@ public class EndingController {
         phaseTime += delta;
 
         switch (phase) {
+            case INTRO -> {
+                // The room comes up from below the screen and slows as it settles
+                float t = Math.min(1f, phaseTime / INTRO_SECONDS);
+                lift = -riseDistance * (1f - t) * (1f - t);
+                if (t >= 1f) {
+                    lift = 0f;
+                    Room here = rooms.getPlayerRoom();
+                    if (here != null) here.setLift(0f, 0f);
+                    setPhase(Phase.PLAYING);
+                }
+            }
             case PLACING_DEVICE -> {
                 // Wait for the device to slide away and the interact animation to finish
                 if (device.isHidden() && !player.isInteracting() && !rooms.isAnySliding()) {
