@@ -103,14 +103,16 @@ public class GameScreen implements Screen {
         batch = root.batch;
 
         HashMap<String, Spritesheet> playerSpritesheets = getStringSpritesheetHashMap();
-        player = new Player(level.startX, level.startY, playerSpritesheets);
+        player = new Player(level.startX - 0.02f, level.startY + 0.16f, playerSpritesheets);
 
-        Texture walls = load("walls.png");
-        Texture floor = load("floor.png");
+        Texture[][] walls = new Texture[][]{{load("room/walls_0_0.png"), load("room/walls_0_1.png")}, {load("room/walls_1_0.png"), load("room/walls_1_1.png")}};
+        Spritesheet leftGate = new Spritesheet(load("room/left_gate.png"), 1, 55, 0f);
+        Spritesheet rightGate = new Spritesheet(load("room/right_gate.png"), 1, 55, 0f);
+        RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate);
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
                 Room.RoomType type = level.cells[r][c];
-                if (type != null) rooms.add(new Room(r, c, walls, floor, type));
+                if (type != null) rooms.add(new Room(r, c, art, Room.WallState.DOORWAY, Room.WallState.DOORWAY));
             }
         }
 

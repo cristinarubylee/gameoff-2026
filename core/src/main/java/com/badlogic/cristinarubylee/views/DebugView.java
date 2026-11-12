@@ -74,12 +74,22 @@ public class DebugView {
         float gx = room.getVisX(), gy = room.getVisY();
         float d0 = Room.DOOR_CENTER - Room.DOOR_HALF_WIDTH, d1 = Room.DOOR_CENTER + Room.DOOR_HALF_WIDTH;
         float wx = gx - 0.5f + Room.WALL_THICKNESS, wy = gy - 0.5f + Room.WALL_THICKNESS;
+
         // wall along the -x edge, running in y
-        gridLine(wx, gy - 0.5f, wx, gy + d0);
-        gridLine(wx, gy + d1, wx, gy + 0.5f);
+        if (room.isWallXOpen()) {
+            gridLine(wx, gy - 0.5f, wx, gy + d0);
+            gridLine(wx, gy + d1, wx, gy + 0.5f);
+        } else {
+            gridLine(wx, gy - 0.5f, wx, gy + 0.5f);
+        }
+
         // wall along the -y edge, running in x
-        gridLine(gx - 0.5f, wy, gx + d0, wy);
-        gridLine(gx + d1, wy, gx + 0.5f, wy);
+        if (room.isWallYOpen()) {
+            gridLine(gx - 0.5f, wy, gx + d0, wy);
+            gridLine(gx + d1, wy, gx + 0.5f, wy);
+        } else {
+            gridLine(gx - 0.5f, wy, gx + 0.5f, wy);
+        }
     }
 
     private void cross(float worldX, float worldY, Color color) {
