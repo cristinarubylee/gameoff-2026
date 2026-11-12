@@ -11,6 +11,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -34,23 +35,31 @@ public class GameScreen implements Screen {
     private float lastPx, lastPy;
     private boolean cameraInitialized = false;
     private static final float CAM_PULL = 0.85f; // 0 = locked to room center, 1 = locked to the player
-    private static final float CAM_SMOOTH = 2f; // higher = snappier, lower = floatier
+    private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
+    private static final float CAM_MIN_SPEED = 15f / Config.PIXELS_PER_UNIT; // slowest the camera moves while catching up, world units per second (15 buffer pixels)
+    private static final float CAM_SNAP_DISTANCE = 0.5f / Config.PIXELS_PER_UNIT; // closer than this (half a buffer pixel), it lands on the target
 
     private final Viewport viewport;
 
-    // Pixel-perfect rendering with two off-screen buffers (1 buffer pixel = 1 sprite pixel)
-    // Both are blitted at an integer scale and resized with the window so they fill the screen
     private static final float PPU = Config.PIXELS_PER_UNIT;
-    private final int baseW, baseH; // minimum visible area, in pixels
+    private static final Color BACKGROUND = new Color(0.1f, 0.1f, 0f, 1f); // behind the world, and the bars around it
+    private static final float MIN_ASPECT = Config.WORLD_WIDTH / Config.WORLD_HEIGHT; // the view you designed: never narrower
+    private static final float MAX_ASPECT = 21f / 9f;
+    // Spare buffer pixels around the visible area. The camera's sub-pixel offset slides the buffer by less than one
+    // buffer pixel, and this keeps its edge from ever showing.
+    private static final int PAD = 1;
+    private final int baseW, baseH; // narrowest visible area (MIN_ASPECT) and its height, in pixels
     private FrameBuffer worldFbo;
     private FrameBuffer uiFbo;
-    private int fboW, fboH; // current buffer size in pixels
+    private int fboW, fboH; // current buffer size in pixels, including PAD on every side
     private int screenW, screenH; // window size in pixels
-    private int scale = 1; // integer window pixels per buffer pixel
-    private int blitX, blitY, blitW, blitH; // where the buffers land on screen (x/y may be slightly negative = cropped)
-    private float cropV = 0f; // fraction of buffer height cropped off the top and bottom of the window
+    private float scale = 1f; // window pixels per buffer pixel (usually fractional)
+    private float blitX, blitY, blitW, blitH; // where the whole buffer lands on screen (x/y can be negative = cropped)
+    private float visX, visY, visW, visH; // the part of it that is shown, on screen
+    private float cropV = 0f; // fraction of buffer height that is PAD, off each of the top and bottom
 
     private final TiltShiftFilter tiltShift = new TiltShiftFilter();
+    private final PixelUpscaleFilter pixelUpscale = new PixelUpscaleFilter();
 
     private static final int DEBUG_KEY = Input.Keys.SPACE;
 
@@ -135,7 +144,7 @@ public class GameScreen implements Screen {
         pixel.dispose();
         ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
 
-        rebuildBuffers(baseW, baseH);
+        rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
     }
 
     /** Loads a texture that is disposed along with this screen. */
@@ -168,11 +177,12 @@ public class GameScreen implements Screen {
         fboH = h;
 
         worldFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
-        // Linear: the tilt-shift blur needs it. The shader snaps UVs itself to keep the sharp band crisp.
+        // Linear: the tilt-shift blur needs it. The shader picks UVs itself (sharp bilinear) to keep the sharp band crisp.
         worldFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
 
         uiFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
-        uiFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        // Linear too: PixelUpscaleFilter picks the exact pixel itself, same as the tilt-shift does for the world
+        uiFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
 
         float worldW = w / PPU;
         float worldH = h / PPU;
@@ -259,10 +269,20 @@ public class GameScreen implements Screen {
                 camX += px - lastPx;
                 camY += py - lastPy;
             } else {
-                // frame-rate independent exponential smoothing
+                // Frame-rate independent exponential smoothing, with a floor on the speed and a snap at the end.
+                // A pure exponential ease crawls for seconds at under a pixel per frame, and on the pixel grid that
+                // crawl is irregular one-pixel steps: it reads as jitter.
+                float dx = tx - camX, dy = ty - camY;
+                float dist = (float) Math.sqrt(dx * dx + dy * dy);
                 float k = 1f - (float) Math.exp(-CAM_SMOOTH * delta);
-                camX += (tx - camX) * k;
-                camY += (ty - camY) * k;
+                float step = Math.max(dist * k, CAM_MIN_SPEED * delta);
+                if (dist <= CAM_SNAP_DISTANCE || step >= dist) {
+                    camX = tx;
+                    camY = ty;
+                } else {
+                    camX += dx / dist * step;
+                    camY += dy / dist * step;
+                }
             }
             lastPx = px;
             lastPy = py;
@@ -285,7 +305,7 @@ public class GameScreen implements Screen {
         // The buffer is sized in real pixels. viewport.apply() scales its GL viewport on HiDPI screens (Retina, browser
         // zoom), so set it back to the exact buffer size.
         Gdx.gl.glViewport(0, 0, fboW, fboH);
-        ScreenUtils.clear(0.1f, 0.1f, 0, 1); // keep alpha at 1
+        ScreenUtils.clear(BACKGROUND.r, BACKGROUND.g, BACKGROUND.b, 1f); // keep alpha at 1
         worldView.render(batch, roomController.getRooms(), player);
         debugView.render(roomController.getRooms(), player);
         worldFbo.end();
@@ -297,37 +317,55 @@ public class GameScreen implements Screen {
         endingView.render(batch, fboW, fboH, ending.getTextAlpha());
         uiFbo.end();
 
-        // 3) Blit to the window at an integer scale: world through the tilt-shift filter
-        Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
-        ScreenUtils.clear(0, 0, 0, 1);
+        // 3) Blit to the window, stretched by `scale`. Only the visible part is drawn: the padding around the buffer
+        // and anything outside the bars is cut off by the scissor box.
+        int backW = Gdx.graphics.getBackBufferWidth();
+        int backH = Gdx.graphics.getBackBufferHeight();
+        Gdx.gl.glViewport(0, 0, backW, backH);
+        ScreenUtils.clear(BACKGROUND.r, BACKGROUND.g, BACKGROUND.b, 1f); // the bars are the background color too
         batch.getProjectionMatrix().setToOrtho2D(0, 0, screenW, screenH);
         batch.setColor(Color.WHITE);
 
+        // The scissor box is in back-buffer pixels, which differ from window units on HiDPI screens
+        float toBack = backW / (float) screenW;
+        int clipX0 = Math.max(0, Math.round(visX * toBack));
+        int clipY0 = Math.max(0, Math.round(visY * toBack));
+        int clipX1 = Math.min(backW, Math.round((visX + visW) * toBack));
+        int clipY1 = Math.min(backH, Math.round((visY + visH) * toBack));
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        Gdx.gl.glScissor(clipX0, clipY0, Math.max(0, clipX1 - clipX0), Math.max(0, clipY1 - clipY0));
+
+        // World through the tilt-shift filter (which also does the sharp-bilinear scaling)
         batch.setShader(tiltShift.getShader());
         batch.begin();
-        tiltShift.setUniforms(fboW, fboH, cropV);
+        tiltShift.setUniforms(fboW, fboH, cropV, scale);
         batch.draw(worldFbo.getColorBufferTexture(),
             blitX + offX, blitY + offY, blitW, blitH,
             0, 0, fboW, fboH,
             false, true);
         batch.end();
 
-        // UI on top, unfiltered.
-        batch.setShader(null);
+        // UI on top, with the same sharp-bilinear scaling.
+        batch.setShader(pixelUpscale.getShader());
         batch.begin();
+        pixelUpscale.setUniforms(fboW, fboH, scale);
         batch.draw(uiFbo.getColorBufferTexture(),
             blitX, blitY, blitW, blitH,
             0, 0, fboW, fboH,
             false, true);
+        batch.end();
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        batch.setShader(null); // the world and UI passes next frame draw with the default shader
 
         // Fade in from black at the start of a level
         float fade = ending.getFadeAlpha();
         if (fade > 0f) {
+            batch.begin();
             batch.setColor(0f, 0f, 0f, fade);
             batch.draw(black, 0, 0, screenW, screenH);
             batch.setColor(Color.WHITE);
+            batch.end();
         }
-        batch.end();
     }
 
     /** Called by a lectern. Goes through here because the lecterns are made before the ending exists. */
@@ -346,19 +384,36 @@ public class GameScreen implements Screen {
         screenW = width;
         screenH = height;
 
-        scale = Math.max(1, Math.min(width / baseW, height / baseH));
-        int w = even((int) Math.ceil(width / (float) scale)) + 2;
-        int h = even((int) Math.ceil(height / (float) scale)) + 2;
-        rebuildBuffers(w, h);
+        // The visible area is always baseH buffer pixels tall. Its width follows the window, between MIN_ASPECT
+        // and MAX_ASPECT.
+        int visBufW;
+        if (width / (float) height < MIN_ASPECT) {
+            // Narrower than the narrowest view: fit the width, bars above and below
+            scale = width / (float) baseW;
+            visBufW = baseW;
+        } else {
+            // Fit the height. Wider windows see more world at the sides; past MAX_ASPECT the rest is bars
+            scale = height / (float) baseH;
+            int maxW = even(Math.round(baseH * MAX_ASPECT));
+            visBufW = Math.min(maxW, even((int) Math.ceil(width / scale)));
+        }
+        rebuildBuffers(visBufW + 2 * PAD, baseH + 2 * PAD);
 
-        // The buffers can overshoot the window by a few pixels; they're centered and the overflow is cropped.
+        // The whole buffer, centered. The padding hangs off the edges of the visible part.
         blitW = fboW * scale;
         blitH = fboH * scale;
-        blitX = (width - blitW) / 2;
-        blitY = (height - blitH) / 2;
+        // On whole window pixels, so at a whole-number scale the buffer pixels line up with the screen's and stay crisp
+        blitX = Math.round((width - blitW) / 2f);
+        blitY = Math.round((height - blitH) / 2f);
 
-        // Used by the tilt-shift shader so the focus band is centered on the visible window, not the buffer.
-        cropV = Math.max(0f, (blitH - height) / 2f) / blitH;
+        // The part that is shown (the buffer minus its padding)
+        visW = visBufW * scale;
+        visH = baseH * scale;
+        visX = blitX + PAD * scale;
+        visY = blitY + PAD * scale;
+
+        // Used by the tilt-shift shader so the focus band is centered on the visible part, not the buffer.
+        cropV = PAD / (float) fboH;
 
         // Mouse input needs to know where the buffer is on screen (top-down y, like Gdx.input).
         shiftDeviceView.setScreenMapping(blitX, screenH - blitY - blitH, scale);
@@ -389,6 +444,7 @@ public class GameScreen implements Screen {
         worldFbo.dispose();
         uiFbo.dispose();
         tiltShift.dispose();
+        pixelUpscale.dispose();
         endingView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();

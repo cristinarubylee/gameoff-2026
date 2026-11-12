@@ -29,15 +29,15 @@ public class ShiftDeviceView {
 
     // Size of the visible area in world units (changes with the window)
     private float worldW = Config.WORLD_WIDTH, worldH = Config.WORLD_HEIGHT;
-    private int blitX = 0, blitTopY = 0, blitScale = 1;
+    private float blitX = 0f, blitTopY = 0f, blitScale = 1f; // where the buffer sits in the window (see setScreenMapping)
 
     private boolean open = false;
     private float openAmount = 0f; // 0 is hidden, 1 is fully shown
 
     private static final float SPEED = 2f;
-    private static final float PANEL_W = 4f, PANEL_H = 4f;
-    private static final float Y_OFFSET = 0.5f;
-    private static final float PAD = 0.25f;
+    private static final float PANEL_W = 3f, PANEL_H = 3f;
+    private static final float Y_OFFSET = 0.3f;
+    private static final float PAD = 0.2f;
 
     private int cursorX = -1, cursorY = -1;
 
@@ -93,8 +93,8 @@ public class ShiftDeviceView {
      * The panel lives inside the pixel buffer, so this goes window -> buffer pixels -> world units.
      */
     public void toPanel(int screenX, int screenY, Vector2 out) {
-        float px = (screenX - blitX) / (float) blitScale;      // buffer pixels from the left
-        float pyTop = (screenY - blitTopY) / (float) blitScale; // buffer pixels from the top
+        float px = (screenX - blitX) / blitScale;      // buffer pixels from the left
+        float pyTop = (screenY - blitTopY) / blitScale; // buffer pixels from the top
         out.set(px / Config.PIXELS_PER_UNIT, worldH - pyTop / Config.PIXELS_PER_UNIT);
     }
 
@@ -219,14 +219,14 @@ public class ShiftDeviceView {
 
     /**
      * Tells the view where the buffer is drawn in the window, so mouse positions can be converted.
-     * @param blitX left edge of the buffer in window pixels
+     * @param blitX left edge of the buffer in window pixels (may be fractional or negative)
      * @param blitTopY top edge of the buffer in window pixels, measured from the top like Gdx.input
-     * @param scale window pixels per buffer pixel
+     * @param scale window pixels per buffer pixel (may be fractional)
      */
-    public void setScreenMapping(int blitX, int blitTopY, int scale) {
+    public void setScreenMapping(float blitX, float blitTopY, float scale) {
         this.blitX = blitX;
         this.blitTopY = blitTopY;
-        this.blitScale = Math.max(1, scale);
+        this.blitScale = Math.max(0.0001f, scale);
     }
 
     public void dispose() {

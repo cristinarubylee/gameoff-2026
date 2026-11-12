@@ -40,6 +40,7 @@ public class TiltShiftFilter {
             "uniform float u_focusHalf;\n" +
             "uniform float u_falloff;\n" +
             "uniform float u_maxRadius;\n" +
+            PixelUpscaleFilter.SHARP_UV_GLSL + // declares u_scale and sharpUV()
             "const int SAMPLES = 24;\n" +
             "const float GOLDEN = 2.39996323;\n" +
             "void main() {\n" +
@@ -48,9 +49,8 @@ public class TiltShiftFilter {
             "    float y01 = (uv.y - u_cropV) / (1.0 - 2.0 * u_cropV);\n" +
             "    float d = abs(y01 - 0.5);\n" +
             "    float b = smoothstep(u_focusHalf, u_focusHalf + u_falloff, d);\n" +
-            // sample at the texel center: identical to Nearest filtering, so the sharp band stays crisp
-            "    vec2 snapped = (floor(uv * u_texSize) + 0.5) / u_texSize;\n" +
-            "    vec3 crisp = texture2D(u_texture, snapped).rgb;\n" +
+            // sharp bilinear: crisp pixels at any scale, so the sharp band stays crisp
+            "    vec3 crisp = texture2D(u_texture, sharpUV(uv, u_texSize)).rgb;\n" +
             "    if (b <= 0.0) {\n" +
             "        gl_FragColor = vec4(crisp, 1.0) * v_color;\n" +
             "        return;\n" +
@@ -87,9 +87,12 @@ public class TiltShiftFilter {
      * @param fboW buffer width in pixels
      * @param fboH buffer height in pixels
      * @param cropV fraction of the buffer height that is cropped off the top and bottom of the window
+     * @param scale window pixels per buffer pixel (may be fractional)
      */
-    public void setUniforms(int fboW, int fboH, float cropV) {
+    public void setUniforms(int fboW, int fboH, float cropV, float scale) {
         shader.setUniformf("u_texSize", fboW, fboH);
+        shader.setUniformf("u_scale", scale);
+        shader.setUniformf("u_sharp", PixelUpscaleFilter.SHARPNESS);
         shader.setUniformf("u_cropV", cropV);
         shader.setUniformf("u_focusHalf", focusHalfHeight);
         shader.setUniformf("u_falloff", falloff);
