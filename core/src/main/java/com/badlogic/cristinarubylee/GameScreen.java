@@ -90,6 +90,7 @@ public class GameScreen implements Screen {
     private final ShiftController shiftController;
     private final InteractionController interactionController;
     private final LevelTransitionController ending;
+    private Lectern startLectern, endLectern;
 
     public GameScreen(GDXRoot root, int levelIndex) {
         this.root = root;
@@ -122,8 +123,14 @@ public class GameScreen implements Screen {
                 Room room = new Room(r, c, art, def.type, def.wallX, def.wallY);
 
                 switch (def.type) {
-                    case START -> room.add(new Lectern(1, 1, lectern, Lectern.LecternState.HOLDING));
-                    case END -> room.add(new Lectern(1, 1, lectern, Lectern.LecternState.DORMANT));
+                    case START -> {
+                        startLectern = new Lectern(1, 1, lectern, Lectern.LecternState.HOLDING);
+                        room.add(startLectern);
+                    }
+                    case END -> {
+                        endLectern = new Lectern(1, 1, lectern, Lectern.LecternState.DORMANT);
+                        room.add(endLectern);
+                    }
                     default -> { }
                 }
                 rooms.add(room);
@@ -153,6 +160,7 @@ public class GameScreen implements Screen {
         textures.add(black);
         pixel.dispose();
         ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
+        endLectern.addTrigger(this::beginEnding);
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
     }
@@ -212,7 +220,9 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
-        if (ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
+        boolean deviceUnlocked = isDeviceUnlocked();
+        if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
+        if (deviceUnlocked && ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
         }
 
@@ -394,6 +404,11 @@ public class GameScreen implements Screen {
             batch.setColor(Color.WHITE);
             batch.end();
         }
+    }
+
+    private boolean isDeviceUnlocked() {
+        return startLectern.getCurrentState() == Lectern.LecternState.EMPTY
+            && endLectern.getCurrentState() != Lectern.LecternState.ACTIVATED;
     }
 
     /** Called by a lectern. Goes through here because the lecterns are made before the ending exists. */
