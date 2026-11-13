@@ -34,6 +34,9 @@ public class GameScreen implements Screen {
     private float camX, camY;
     private float lastPx, lastPy;
     private boolean cameraInitialized = false;
+    private boolean playerHasMoved = false; // until the player first moves, the camera holds on the room center
+    private static final float MOVE_EPSILON = 0.0001f; // world units; smaller than this isn't counted as movement
+    private static final float CAM_OFFSET_Y = 14f / Config.PIXELS_PER_UNIT;
     private static final float CAM_PULL = 0.85f; // 0 = locked to room center, 1 = locked to the player
     private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
     private static final float CAM_MIN_SPEED = 15f / Config.PIXELS_PER_UNIT; // slowest the camera moves while catching up, world units per second (15 buffer pixels)
@@ -109,10 +112,21 @@ public class GameScreen implements Screen {
         Spritesheet leftGate = new Spritesheet(load("room/left_gate.png"), 1, 55, 0f);
         Spritesheet rightGate = new Spritesheet(load("room/right_gate.png"), 1, 55, 0f);
         RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate);
+        Texture lectern = load("lectern.png");
+
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
-                Room.RoomType type = level.cells[r][c];
-                if (type != null) rooms.add(new Room(r, c, art, Room.WallState.DOORWAY, Room.WallState.DOORWAY));
+                LevelData.RoomDef def = level.cells[r][c];
+                if (def == null) continue;
+
+                Room room = new Room(r, c, art, def.type, def.wallX, def.wallY);
+
+                switch (def.type) {
+                    case START -> room.add(new Lectern(1, 1, lectern, Lectern.LecternState.HOLDING));
+                    case END -> room.add(new Lectern(1, 1, lectern, Lectern.LecternState.DORMANT));
+                    default -> { }
+                }
+                rooms.add(room);
             }
         }
 
@@ -121,14 +135,8 @@ public class GameScreen implements Screen {
         roomFader.snap();
         playerController = new PlayerController(player, roomController);
 
-        Texture lectern = load("lectern.png");
         for (LevelData.Prop p : level.props) {
             Room room = roomController.get(p.roomX, p.roomY);
-            if (p.type.equals("lectern")) {
-                Lectern l = new Lectern(p.tileX, p.tileY, lectern);
-                l.addTrigger(this::beginEnding); // every lectern ends the level
-                room.add(l);
-            }
         }
         interactionController = new InteractionController(roomController, player);
 
@@ -257,15 +265,33 @@ public class GameScreen implements Screen {
             float px = player.getWorldX();
             float py = player.getWorldY() + Player.getSpriteHeight() / 2f;
             boolean playerRoomSliding = r == null || r.isSliding();
-            float tx = playerRoomSliding ? px : roomX + (px - roomX) * CAM_PULL;
-            float ty = playerRoomSliding ? py : roomY + (py - roomY) * CAM_PULL;
-            if (!cameraInitialized) { // start on the target instead of swooping in
-                camX = tx;
-                camY = ty;
+
+            if (!cameraInitialized) { // start centered on the room instead of swooping in
+                camX = r != null ? roomX : px;
+                camY = r != null ? roomY : py;
                 lastPx = px;
                 lastPy = py;
                 cameraInitialized = true;
             }
+
+            // The camera holds on the room center until the player first moves
+            if (!playerHasMoved && (Math.abs(px - lastPx) > MOVE_EPSILON || Math.abs(py - lastPy) > MOVE_EPSILON)) {
+                playerHasMoved = true;
+            }
+            boolean holdCenter = !playerHasMoved && r != null;
+
+            float tx, ty;
+            if (playerRoomSliding) {
+                tx = px;
+                ty = py;
+            } else if (holdCenter) {
+                tx = roomX;
+                ty = roomY;
+            } else {
+                tx = roomX + (px - roomX) * CAM_PULL;
+                ty = roomY + (py - roomY) * CAM_PULL;
+            }
+
             if (playerRoomSliding) {
                 // ride along: move the camera by exactly what the player moved this frame
                 camX += px - lastPx;
@@ -292,7 +318,7 @@ public class GameScreen implements Screen {
 
         // Apply the shake on top, only for drawing
         float finalX = camX + shakeX;
-        float finalY = camY + shakeY;
+        float finalY = camY + shakeY + CAM_OFFSET_Y;
         float sx = snap(finalX), sy = snap(finalY);
         camera.position.set(sx, sy, 0f);
         camera.update();

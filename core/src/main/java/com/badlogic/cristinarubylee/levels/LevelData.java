@@ -5,6 +5,31 @@ import com.badlogic.gdx.utils.Array;
 
 /** Everything that defines one level, as read from a level file. Plain data: nothing here is a live game object. */
 public class LevelData {
+    public static final int N = 0, E = 1, S = 2, W = 3;
+
+    public static class RoomDef {
+        public final Room.RoomType type;
+        public final Room.WallState wallX, wallY;
+        private final boolean[] connectors;
+
+        public RoomDef(Room.RoomType type, Room.WallState wallX, Room.WallState wallY, boolean[] connectors) {
+            this.type = type;
+            this.wallX = wallX;
+            this.wallY = wallY;
+            this.connectors = connectors.clone();
+        }
+
+        public boolean hasConnector(int dir) { return connectors[dir]; }
+
+        public boolean[] getConnectors() { return connectors.clone(); }
+
+        public int connectorCount() {
+            int n = 0;
+            for (boolean a : connectors) if (a) n++;
+            return n;
+        }
+    }
+
     /** A prop to place: its type, the room it goes in, and the tile of that room. */
     public static class Prop {
         public final String type;
@@ -21,18 +46,20 @@ public class LevelData {
     }
 
     public final int rows, cols;
-    /** The room type at each cell, indexed [gridX][gridY]. Null means no room there. */
-    public final Room.RoomType[][] cells;
-    /** The grid cell the player starts in. */
+    /** The room at each cell, indexed [gridX][gridY]. Null means no room there. */
+    public final RoomDef[][] cells;
     public final int startX, startY;
+    public final int endX, endY;
     public final Array<Prop> props;
 
-    public LevelData(String name, int rows, int cols, Room.RoomType[][] cells, int startX, int startY, Array<Prop> props) {
+    public LevelData(int rows, int cols, RoomDef[][] cells, int startX, int startY, int endX, int endY, Array<Prop> props) {
         this.rows = rows;
         this.cols = cols;
         this.cells = cells;
         this.startX = startX;
         this.startY = startY;
+        this.endX = endX;
+        this.endY = endY;
         this.props = props;
     }
 }

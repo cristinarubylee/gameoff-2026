@@ -10,11 +10,12 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Array;
 
 public class Room {
-    public enum RoomType { PLAIN, LECTERN, UNMOVABLE }
+    public enum RoomType {DEFAULT, START, END, UNMOVABLE}
     public enum WallState { NONE, DOORWAY, GATE }
 
-    private RoomType type = RoomType.PLAIN;
-    private WallState wallX = WallState.NONE, wallY = WallState.NONE;
+    private final RoomType type;
+    private final WallState wallX;
+    private final WallState wallY;
     private float wallXOpen = 0f, wallYOpen = 0f; // 1 means the gate is fully open
 
     public RoomType getType() { return type; }
@@ -135,7 +136,7 @@ public class Room {
     }
 
     public Room(int x, int y, RoomArt art, WallState wallX, WallState wallY){
-        this(x, y, art, RoomType.PLAIN, wallX, wallY);
+        this(x, y, art, RoomType.DEFAULT, wallX, wallY);
     }
 
     public void update(float delta) {

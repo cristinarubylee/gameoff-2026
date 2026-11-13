@@ -196,7 +196,7 @@ public class ShiftDeviceView {
 
     private static Color colorFor(Room.RoomType t){
         return switch (t) {
-            case LECTERN -> new Color(0.0f, 0.25f, 0.4f, 1f);
+            case START -> new Color(0.0f, 0.25f, 0.4f, 1f);
             default -> new Color(0.2f, 0.3f, 0.2f, 1f);
         };
     }

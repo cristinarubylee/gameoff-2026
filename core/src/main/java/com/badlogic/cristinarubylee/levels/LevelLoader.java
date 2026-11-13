@@ -3,6 +3,9 @@ package com.badlogic.cristinarubylee.levels;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.SerializationException;
 
 public final class LevelLoader {
     private static final String DIR = "levels/";
@@ -22,73 +25,134 @@ public final class LevelLoader {
         return levels;
     }
 
+    private record Placed(int x, int y, LevelData.RoomDef def) { }
+
     /** Parses the text of one level file. source is only used in error messages. */
     public static LevelData parse(String source, String text) {
-        String name = source;
-        int startX = 0, startY = 0;
-        boolean reading = false; // true while the lines are room rows
-        Array<String[]> rows = new Array<>();
+        JsonValue root;
+        try {
+            root = new JsonReader().parse(text);
+        } catch (SerializationException e) {
+            throw error(source, "not valid JSON (" + e.getMessage().trim() + ")");
+        }
+        if (root == null || !root.isObject()) throw error(source, "the file must hold one JSON object");
+
+        JsonValue roomList = root.get("rooms");
+        if (roomList == null || !roomList.isArray() || roomList.size == 0) throw error(source, "'rooms' must be a list with at least one room");
+
+        int[] size = pair(source, "the level", root, "size");
+        int rows = size[0], cols = size[1];
+        if (rows < 1 || cols < 1) throw error(source, "'size' must be at least 1 by 1");
+
+        Array<Placed> placed = new Array<>();
+        for (JsonValue r = roomList.child; r != null; r = r.next) {
+            if (!r.isObject()) throw error(source, "every entry of 'rooms' must be an object");
+            int[] at = pair(source, "a room", r, "at");
+            String where = "room " + at[0] + " " + at[1];
+            if (r.has("arms")) throw error(source, where + ": 'arms' is now called 'connectors'");
+            if (at[0] < 0 || at[1] < 0) throw error(source, where + ": 'at' cannot be negative");
+            if (at[0] >= rows || at[1] >= cols) throw error(source, where + " is outside the " + rows + " by " + cols + " grid");
+
+            Room.RoomType type = roomType(source, where, r.getString("type", "default"));
+            Room.WallState wallX = wall(source, where, "wallX", r.getString("wallX", "doorway"));
+            Room.WallState wallY = wall(source, where, "wallY", r.getString("wallY", "doorway"));
+            boolean[] connectors = connectors(source, where, r.getString("connectors", ""));
+
+            placed.add(new Placed(at[0], at[1], new LevelData.RoomDef(type, wallX, wallY, connectors)));
+        }
+
+        LevelData.RoomDef[][] cells = new LevelData.RoomDef[rows][cols];
+        int startX = -1, startY = -1, endX = -1, endY = -1;
+        int starts = 0, ends = 0;
+        for (Placed p : placed) {
+            String where = "room " + p.x() + " " + p.y();
+            if (cells[p.x()][p.y()] != null) throw error(source, where + " is listed twice");
+            cells[p.x()][p.y()] = p.def();
+
+            Room.RoomType type = p.def().type;
+            if (type == Room.RoomType.START) {
+                starts++;
+                startX = p.x();
+                startY = p.y();
+            } else if (type == Room.RoomType.END) {
+                ends++;
+                endX = p.x();
+                endY = p.y();
+            }
+            if ((type == Room.RoomType.START || type == Room.RoomType.END) && p.def().connectorCount() == 0) {
+                throw error(source, where + ": a " + type.name().toLowerCase() + " room needs at least one connector");
+            }
+        }
+        if (starts != 1) throw error(source, "needs exactly one room of type 'start', found " + starts);
+        if (ends != 1) throw error(source, "needs exactly one room of type 'end', found " + ends);
+
         Array<LevelData.Prop> props = new Array<>();
-        Array<Integer> propLines = new Array<>();
-
-        String[] lines = text.split("\\r?\\n");
-        for (int n = 0; n < lines.length; n++) {
-            String line = stripComment(lines[n]);
-            if (line.isEmpty()) continue;
-            String[] t = line.split("\\s+");
-
-            if (reading && t[0].length() == 1) { // a room row, every token is one symbol
-                rows.add(t);
-                continue;
-            }
-            reading = false;
-
-            switch (t[0]) {
-                case "start" -> {
-                    need(source, n, t, 3);
-                    startX = number(source, n, t[1]);
-                    startY = number(source, n, t[2]);
+        JsonValue propList = root.get("props");
+        if (propList != null) {
+            if (!propList.isArray()) throw error(source, "'props' must be a list");
+            for (JsonValue p = propList.child; p != null; p = p.next) {
+                if (!p.isObject()) throw error(source, "every entry of 'props' must be an object");
+                String type = p.getString("type", "");
+                if (type.isEmpty()) throw error(source, "a prop has no 'type'");
+                if (type.equals("lectern")) throw error(source, "lecterns are not props: start and end rooms get theirs automatically");
+                String where = "prop '" + type + "'";
+                int[] room = pair(source, where, p, "room");
+                int[] tile = pair(source, where, p, "tile");
+                if (!hasRoom(cells, room[0], room[1])) throw error(source, where + ": no room at " + room[0] + " " + room[1]);
+                if (tile[0] < 0 || tile[0] >= Room.TILES || tile[1] < 0 || tile[1] >= Room.TILES) {
+                    throw error(source, where + ": 'tile' values must be 0 to " + (Room.TILES - 1));
                 }
-                case "rooms" -> reading = true;
-                case "lectern" -> {
-                    need(source, n, t, 5);
-                    props.add(new LevelData.Prop(t[0], number(source, n, t[1]), number(source, n, t[2]),
-                        number(source, n, t[3]), number(source, n, t[4])));
-                    propLines.add(n);
-                }
-                default -> throw error(source, n, "unknown word '" + t[0] + "'");
+                props.add(new LevelData.Prop(type, room[0], room[1], tile[0], tile[1]));
             }
         }
 
-        if (rows.size == 0) throw error(source, -1, "no rooms");
-        int cols = rows.get(0).length;
-        Room.RoomType[][] cells = new Room.RoomType[rows.size][cols];
-        for (int x = 0; x < rows.size; x++) {
-            String[] row = rows.get(x);
-            if (row.length != cols) throw error(source, -1, "room row " + (x + 1) + " has " + row.length + " cells, expected " + cols);
-            for (int y = 0; y < cols; y++) {
-                cells[x][y] = switch (row[y]) {
-                    case "." -> null;
-                    case "P" -> Room.RoomType.PLAIN;
-                    case "L" -> Room.RoomType.UNMOVABLE;
-                    default -> throw error(source, -1, "room row " + (x + 1) + ": unknown symbol '" + row[y] + "'");
-                };
-            }
-        }
-
-        if (!hasRoom(cells, startX, startY)) throw error(source, -1, "start " + startX + " " + startY + " is not a room");
-        for (int i = 0; i < props.size; i++) {
-            LevelData.Prop p = props.get(i);
-            int n = propLines.get(i);
-            if (!hasRoom(cells, p.roomX, p.roomY)) throw error(source, n, "no room at " + p.roomX + " " + p.roomY);
-            if (p.tileX < 0 || p.tileX >= Room.TILES || p.tileY < 0 || p.tileY >= Room.TILES) {
-                throw error(source, n, "tile must be 0 to " + (Room.TILES - 1));
-            }
-        }
-        return new LevelData(name, rows.size, cols, cells, startX, startY, props);
+        return new LevelData(rows, cols, cells, startX, startY, endX, endY, props);
     }
 
-    private static boolean hasRoom(Room.RoomType[][] cells, int x, int y) {
+    private static int[] pair(String source, String where, JsonValue parent, String key) {
+        JsonValue v = parent.get(key);
+        if (v == null || !v.isArray() || v.size != 2 || !v.get(0).isLong() || !v.get(1).isLong()) {
+            throw error(source, where + ": '" + key + "' must be two whole numbers, like [2, 3]");
+        }
+        return new int[]{v.getInt(0), v.getInt(1)};
+    }
+
+    private static Room.RoomType roomType(String source, String where, String s) {
+        return switch (s.toLowerCase()) {
+            case "default" -> Room.RoomType.DEFAULT;
+            case "unmovable" -> Room.RoomType.UNMOVABLE;
+            case "start" -> Room.RoomType.START;
+            case "end" -> Room.RoomType.END;
+            default -> throw error(source, where + ": unknown type '" + s + "' (use default, unmovable, start or end)");
+        };
+    }
+
+    private static Room.WallState wall(String source, String where, String key, String s) {
+        return switch (s.toLowerCase()) {
+            case "none" -> Room.WallState.NONE;
+            case "doorway" -> Room.WallState.DOORWAY;
+            case "gate" -> Room.WallState.GATE;
+            default -> throw error(source, where + ": unknown " + key + " '" + s + "' (use none, doorway or gate)");
+        };
+    }
+
+    private static boolean[] connectors(String source, String where, String s) {
+        boolean[] connectors = new boolean[4];
+        for (char c : s.toLowerCase().toCharArray()) {
+            int dir = switch (c) {
+                case 'n' -> LevelData.N;
+                case 'e' -> LevelData.E;
+                case 's' -> LevelData.S;
+                case 'w' -> LevelData.W;
+                default -> throw error(source, where + ": 'connectors' can only hold the letters n, e, s and w, not '" + c + "'");
+            };
+            if (connectors[dir]) throw error(source, where + ": connector '" + c + "' is listed twice");
+            connectors[dir] = true;
+        }
+        return connectors;
+    }
+
+    private static boolean hasRoom(LevelData.RoomDef[][] cells, int x, int y) {
         return x >= 0 && x < cells.length && y >= 0 && y < cells[0].length && cells[x][y] != null;
     }
 
@@ -97,19 +161,7 @@ public final class LevelLoader {
         return (hash >= 0 ? line.substring(0, hash) : line).trim();
     }
 
-    private static void need(String source, int line, String[] tokens, int count) {
-        if (tokens.length != count) throw error(source, line, "'" + tokens[0] + "' needs " + (count - 1) + " numbers");
-    }
-
-    private static int number(String source, int line, String token) {
-        try {
-            return Integer.parseInt(token);
-        } catch (NumberFormatException e) {
-            throw error(source, line, "'" + token + "' is not a number");
-        }
-    }
-
-    private static IllegalArgumentException error(String source, int line, String message) {
-        return new IllegalArgumentException(source + (line >= 0 ? " line " + (line + 1) : "") + ": " + message);
+    private static IllegalArgumentException error(String source, String message) {
+        return new IllegalArgumentException(source + ": " + message);
     }
 }

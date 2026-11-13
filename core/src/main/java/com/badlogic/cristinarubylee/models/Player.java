@@ -106,7 +106,7 @@ public class Player implements Drawable, Collidable {
         int flip = 1;
         boolean looping = true;
 
-        List<Animation<TextureRegion>> currentAnimation = animations.get("walking");;
+        List<Animation<TextureRegion>> currentAnimation = animations.get("walking");
 
         switch (state) {
             case Walking -> currentAnimation = animations.get("walking");
@@ -138,9 +138,14 @@ public class Player implements Drawable, Collidable {
             default -> frame = new TextureRegion();
         }
 
-        float width = frame.getRegionWidth() / Config.PIXELS_PER_UNIT;
-        float height = frame.getRegionHeight() / Config.PIXELS_PER_UNIT;
-        batch.draw(frame, getWorldX() - (width / 2f * flip) + liftX, getWorldY() + liftY, width * flip, height);
+        float ppu = Config.PIXELS_PER_UNIT;
+        float width = frame.getRegionWidth() / ppu;
+        float height = frame.getRegionHeight() / ppu;
+
+        float drawX = Math.round((getWorldX() - (width / 2f * flip) + liftX) * ppu) / ppu;
+        float drawY = Math.round((getWorldY() + liftY) * ppu) / ppu;
+
+        batch.draw(frame, drawX, drawY, width * flip, height);
     }
 
 

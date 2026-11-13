@@ -94,4 +94,6 @@ public abstract class Interactable implements Drawable, Collidable {
     }
 
     public abstract String getPrompt();
+
+    public abstract boolean canInteract();
 }

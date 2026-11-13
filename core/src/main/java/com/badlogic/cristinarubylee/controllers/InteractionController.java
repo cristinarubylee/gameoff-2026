@@ -30,7 +30,7 @@ public class InteractionController {
             d *= d;
             if (d < best) { best = d; focused = i; }
         }
-        if (focused != null && !player.isInteracting() && Gdx.input.isKeyJustPressed(Input.Keys.E)){
+        if (focused != null && focused.canInteract() && !player.isInteracting() && Gdx.input.isKeyJustPressed(Input.Keys.E)){
             // Face the nearest point of the item (its center if the player is standing in it)
             float px = player.getGridX(), py = player.getGridY();
             float tx = Math.max(focused.getGridX() - focused.getHalfW(), Math.min(px, focused.getGridX() + focused.getHalfW()));
