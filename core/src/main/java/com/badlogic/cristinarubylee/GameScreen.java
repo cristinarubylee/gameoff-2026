@@ -120,7 +120,7 @@ public class GameScreen implements Screen {
                 LevelData.RoomDef def = level.cells[r][c];
                 if (def == null) continue;
 
-                Room room = new Room(r, c, art, def.type, def.wallX, def.wallY);
+                Room room = new Room(r, c, art, def.type, def.wallX, def.wallY, def.getConnectors());
 
                 switch (def.type) {
                     case START -> {

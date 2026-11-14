@@ -4,8 +4,9 @@
     { "at": [0, 0], "type": "start", "connectors": "e" },
     { "at": [0, 1], "connectors": "ew" },
     { "at": [0, 2], "type": "end", "connectors": "w", "wallX": "none" },
-    { "at": [1, 0] },
-    { "at": [1, 1] },
-    { "at": [1, 2] }
+    { "at": [1, 0], "connectors": "ew" },
+    { "at": [1, 1], "connectors": "nes" },
+    { "at": [1, 2], "type": "unmovable" },
+    { "at": [2, 1], "connectors": "nw", "wallX": "gate", "wallY": "gate" }
   ]
 }

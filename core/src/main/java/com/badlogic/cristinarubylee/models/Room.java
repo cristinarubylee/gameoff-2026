@@ -16,6 +16,8 @@ public class Room {
     private final RoomType type;
     private final WallState wallX;
     private final WallState wallY;
+
+    private final Connector[] connectors = new Connector[4];
     private float wallXOpen = 0f, wallYOpen = 0f; // 1 means the gate is fully open
 
     public RoomType getType() { return type; }
@@ -123,20 +125,24 @@ public class Room {
         drawables.addAll(props);
     }
 
-    public Room(int x, int y, RoomArt art, RoomType type, WallState wallX, WallState wallY){
+    public Room(int x, int y, RoomArt art, RoomType type, WallState wallX, WallState wallY, boolean[] connectors){
         gridX = x;
         gridY = y;
         visX = x;
         visY = y;
+
         this.type = type;
+
         this.wallX = wallX;
         this.wallY = wallY;
+
         wallsTexture = art.wallsFor(wallX, wallY);
         floorTexture = art.floor;
-    }
 
-    public Room(int x, int y, RoomArt art, WallState wallX, WallState wallY){
-        this(x, y, art, RoomType.DEFAULT, wallX, wallY);
+        for (int d = 0; d < 4; d++){
+           // N, E, S, W Connectors
+            this.connectors[d] = connectors[d] ? new Connector() : null;
+        }
     }
 
     public void update(float delta) {
@@ -282,5 +288,40 @@ public class Room {
 
     public boolean isWallYOpen() {
         return passable(wallY, wallYOpen);
+    }
+
+    /** Directions go in order of N, E, S, W */
+    public Connector getConnector(int dir) {
+        return connectors[dir];
+    }
+
+    public static class Connector {
+        private boolean linked;
+        private boolean flowingInward;
+        private float litFrom, litTo;
+
+        Connector() {
+
+        }
+
+        public boolean isLinked() { return linked; }
+        public void setLinked(boolean linked) { this.linked = linked; }
+        public boolean isInward() { return flowingInward; }
+        public void setInward(boolean inward) { this.flowingInward = inward; }
+        public float getLitFrom() { return litFrom; }
+        public float getLitTo() { return litTo; }
+        public boolean isLit() { return litTo > litFrom; }
+
+        public void setLit(float from, float to) {
+            from = Math.max(0f, Math.min(1f, from));
+            to = Math.max(0f, Math.min(1f, to));
+            litFrom = Math.min(from, to);
+            litTo = Math.max(from, to);
+        }
+
+        public void clearLit() {
+            litFrom = 0f;
+            litTo = 0f;
+        }
     }
 }
