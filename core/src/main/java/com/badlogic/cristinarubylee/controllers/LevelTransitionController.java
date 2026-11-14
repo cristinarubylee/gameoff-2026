@@ -11,8 +11,9 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.MathUtils;
 
 public class LevelTransitionController {
-    private enum Phase { INTRO, PLAYING, PLACING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
+    private enum Phase { INTRO, PLAYING, PLACING_DEVICE, SHOWING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
 
+    private static final float DEVICE_SHOW_SECONDS = 3.2f; // the tablet rises and spins for a while before the room starts to shake
     private static final float RUMBLE_SECONDS = 1f; // the room shakes in place before it starts to rise
     private static final float INTRO_SECONDS = 3; // the level starts with the room rising up into place
     private static final float INTRO_FADE_SECONDS = 1.5f; // the screen fades in from black over the start of the intro
@@ -30,7 +31,7 @@ public class LevelTransitionController {
     private final RoomController rooms;
     private final ShiftDeviceView device;
     private final TiltShiftFilter tiltShift;
-    private final Runnable onFinished;
+    private final Runnable onDevicePlaced, onFinished;
     private final float baseFocusHalf, baseBlurRadius; // tilt-shift settings to go back to on reset
 
     private Phase phase = Phase.INTRO;
@@ -39,11 +40,12 @@ public class LevelTransitionController {
     private float riseDistance = 10f; // world units; set from the visible height so the room always leaves the screen
 
     public LevelTransitionController(Player player, RoomController rooms, ShiftDeviceView device,
-                                     TiltShiftFilter tiltShift, Runnable onFinished) {
+                                     TiltShiftFilter tiltShift, Runnable onDevicePlaced, Runnable onFinished) {
         this.player = player;
         this.rooms = rooms;
         this.device = device;
         this.tiltShift = tiltShift;
+        this.onDevicePlaced = onDevicePlaced;
         this.onFinished = onFinished;
         baseFocusHalf = tiltShift.focusHalfHeight;
         baseBlurRadius = tiltShift.maxRadius;
@@ -80,7 +82,7 @@ public class LevelTransitionController {
     /** The shift device is taken away from the moment the ending begins */
     public boolean isDeviceEnabled() { return phase == Phase.PLAYING; }
     /** The room keeps fading with the player's position until the device has been placed */
-    public boolean fadesRooms() { return phase == Phase.PLAYING || phase == Phase.PLACING_DEVICE ;}
+    public boolean fadesRooms() { return phase == Phase.PLAYING || phase == Phase.PLACING_DEVICE || phase == Phase.SHOWING_DEVICE; }
     /** The camera stops following the player once the room starts to rise */
     public boolean isCameraFrozen() { return phase == Phase.ROOM_RUMBLING || phase == Phase.ROOM_RISING || phase == Phase.TEXT; }
     /** True while the player's room is being moved (coming up at the start, or rising at the end). The rumble shakes that room, not the camera. */
@@ -113,7 +115,12 @@ public class LevelTransitionController {
             case PLACING_DEVICE -> {
                 // Wait for the device to slide away and the interact animation to finish
                 if (device.isHidden() && !player.isInteracting() && !rooms.isAnySliding()) {
-                    // TODO: Have lectern sprite to show device
+                    onDevicePlaced.run();
+                    setPhase(Phase.SHOWING_DEVICE);
+                }
+            }
+            case SHOWING_DEVICE -> {
+                if (phaseTime >= DEVICE_SHOW_SECONDS) {
                     Rumble.rumble(RUMBLE_POWER, RUMBLE_SECONDS + RISE_SECONDS); // keeps going while the room rises
                     setPhase(Phase.ROOM_RUMBLING);
                 }

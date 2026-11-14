@@ -64,7 +64,7 @@ public class GameScreen implements Screen {
     private final TiltShiftFilter tiltShift = new TiltShiftFilter();
     private final PixelUpscaleFilter pixelUpscale = new PixelUpscaleFilter();
 
-    private static final int DEBUG_KEY = Input.Keys.SPACE;
+    private static final int DEBUG_KEY = Input.Keys.PERIOD;
 
     // The level being played
     private final int levelIndex;
@@ -113,7 +113,8 @@ public class GameScreen implements Screen {
         Spritesheet leftGate = new Spritesheet(load("room/left_gate.png"), 1, 55, 0f);
         Spritesheet rightGate = new Spritesheet(load("room/right_gate.png"), 1, 55, 0f);
         RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate);
-        Texture lectern = load("lectern.png");
+        Texture lectern = load("room/props/lectern.png");
+        Spritesheet tablet = new Spritesheet(load("room/props/tablet.png"), 1, 16, 0.15f);
 
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
@@ -124,11 +125,11 @@ public class GameScreen implements Screen {
 
                 switch (def.type) {
                     case START -> {
-                        startLectern = new Lectern(1, 1, lectern, Lectern.LecternState.HOLDING);
+                        startLectern = new Lectern(1, 1, lectern, tablet, Lectern.LecternState.HOLDING);
                         room.add(startLectern);
                     }
                     case END -> {
-                        endLectern = new Lectern(1, 1, lectern, Lectern.LecternState.DORMANT);
+                        endLectern = new Lectern(1, 1, lectern, tablet, Lectern.LecternState.DORMANT);
                         room.add(endLectern);
                     }
                     default -> { }
@@ -159,7 +160,7 @@ public class GameScreen implements Screen {
         black = new Texture(pixel);
         textures.add(black);
         pixel.dispose();
-        ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> root.nextLevel(levelIndex));
+        ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> endLectern.placeTablet(), () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
@@ -221,6 +222,8 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
         boolean deviceUnlocked = isDeviceUnlocked();
+        // TODO: Have state change triggered by power system
+        if (deviceUnlocked && endLectern.getCurrentState() == Lectern.LecternState.DORMANT) endLectern.setCurrentState(Lectern.LecternState.POWERED);
         if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
         if (deviceUnlocked && ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();

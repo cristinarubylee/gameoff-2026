@@ -300,10 +300,6 @@ public class Room {
         private boolean flowingInward;
         private float litFrom, litTo;
 
-        Connector() {
-
-        }
-
         public boolean isLinked() { return linked; }
         public void setLinked(boolean linked) { this.linked = linked; }
         public boolean isInward() { return flowingInward; }

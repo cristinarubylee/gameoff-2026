@@ -187,7 +187,7 @@ public class ShiftDeviceView {
         cell = px(cellPxFor(rooms.getRows(), rooms.getCols()));
         frameW = cell * rooms.getCols() + 2 * border;
         panelX = snap((worldW - PANEL_W) / 2f);
-        panelY = snap(-PANEL_H + PANEL_H * t);
+        panelY = snap(-PANEL_H + (PANEL_H + px(4)) * t);
         frameX = snap(panelX + (PANEL_W - frameW) / 2f);
         frameY = panelY + px(6);
         mapX = frameX + border;
