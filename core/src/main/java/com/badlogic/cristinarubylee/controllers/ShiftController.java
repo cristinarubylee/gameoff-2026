@@ -98,10 +98,10 @@ public class ShiftController {
         }
         view.setCursor(show ? cursorX : -1, show ? cursorY : -1);
     }
-    
+
     private boolean startMouse() {
         if (!view.isFullyOpen() || !view.cellAt(Gdx.input.getX(), Gdx.input.getY(), cell)) return false;
-        if (!view.hasRoomAt(cell.x, cell.y)) return false; // an empty cell: nothing to push
+        if (view.noRoomAt(cell.x, cell.y)) return false; // an empty cell: nothing to push
         dragX = cursorX = cell.x;
         dragY = cursorY = cell.y;
         rooms.cancelDrag();
@@ -198,7 +198,7 @@ public class ShiftController {
             cursorX = cell.x;
             cursorY = cell.y;
         }
-        if (!view.hasRoomAt(cursorX, cursorY)) return;
+        if (view.noRoomAt(cursorX, cursorY)) return;
         if (view.isLockedAt(cursorX, cursorY) || !rooms.startDrag(cursorX, cursorY)) {
             view.shakeAt(cursorX, cursorY, 0, 0);
             return;
