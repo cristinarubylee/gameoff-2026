@@ -28,12 +28,13 @@ public class ShiftDeviceView {
     private static final float PANEL_RADIUS = px(5); // How rounded the panel corners are
     private static final float BORDER_W = px(4);
     private static final float BOTTOM_EDGE = px(6);
-    private static final float FRAME_H = snap(PANEL_H - BOTTOM_EDGE); // the grid's frame stops above the bottom edge
+    private static final float FRAME_H = snap(PANEL_H - BOTTOM_EDGE); // the most space the grid's frame can use; it stops above the bottom edge
     private static final int[] DX = {-1, 1, 0, 0}, DY = {0, 0, -1, 1};
 
     private static final Color PANEL = new Color(0.56f, 0.63f, 0.50f, 1f);
     private static final Color LINES = new Color(0f, 0f, 0f, 1f);
-    private static final Color VOID = new Color(0.08f, 0.13f, 0.08f, 1f);
+    private static final Color BACKING = new Color(0.25f, 0.28f, 0.225f, 1f); // dark green behind the grid, close to the panel's shaded bottom edge
+    private static final Color VOID = new Color(0.33f, 0.38f, 0.29f, 1f); // empty cells, slightly lighter than the backing
     private static final Color ROOM = new Color(0.8f, 0.85f, 0.65f, 1f);
     private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f);
     private static final float DRAG_SHADE = 0.78f, LOCKED_SHADE = 0.45f, TARGET_SHADE = 2.5f;
@@ -70,7 +71,7 @@ public class ShiftDeviceView {
     private final Map<Room, Slide> slides = new IdentityHashMap<>();
 
     // Recomputed every update so drawing and hit-testing use the same layout
-    private float panelX, panelY, frameX, frameY, frameW, cell, mapX, mapTop;
+    private float panelX, panelY, frameX, frameY, frameW, frameH, cell, mapX, mapTop;
 
     public ShiftDeviceView(RoomController rooms) {
         this.rooms = rooms;
@@ -190,17 +191,21 @@ public class ShiftDeviceView {
     /** The select color times k. Every outline state is one of these. */
     private Color shade(float k) { return tone(edge, HOVER_MARK, k); }
 
-    /** The grid's frame runs from the top of the panel to the bottom of its face, centered across the panel. */
+    /**
+     * The grid's frame hugs the grid (the cells plus a border on every side), and is centered in the space between
+     * the top of the panel and the bottom of its face, as well as across the panel.
+     */
     private void layout() {
         float t = Interpolation.swingOut.apply(openAmount);
         cell = px(cellPxFor(rooms.getRows(), rooms.getCols()));
         frameW = cell * rooms.getCols() + 2 * BORDER_W;
+        frameH = cell * rooms.getRows() + 2 * BORDER_W;
         panelX = snap((worldW - PANEL_W) / 2f);
         panelY = snap(-PANEL_H + (PANEL_H + px(4)) * t);
         frameX = snap(panelX + (PANEL_W - frameW) / 2f);
-        frameY = panelY + BOTTOM_EDGE;
+        frameY = snap(panelY + BOTTOM_EDGE + (FRAME_H - frameH) / 2f);
         mapX = frameX + BORDER_W;
-        mapTop = snap(frameY + FRAME_H - BORDER_W - (FRAME_H - 2 * BORDER_W - cell * rooms.getRows()) / 2f);
+        mapTop = snap(frameY + frameH - BORDER_W);
     }
 
     /**
@@ -241,16 +246,18 @@ public class ShiftDeviceView {
         shapes.setColor(PANEL);
         roundRect(panelX, panelY + BOTTOM_EDGE, PANEL_W, PANEL_H - BOTTOM_EDGE, PANEL_RADIUS);
 
-        shapes.rect(frameX, frameY, frameW, FRAME_H); // the grid's frame, same color as the panel
+        shapes.rect(frameX, frameY, frameW, frameH); // the grid's frame, same color as the panel
         shapes.setColor(LINES);
-        shapes.rect(frameX + px(2), frameY + px(2), frameW - 2 * px(2), FRAME_H - 2 * px(2));
+        shapes.rect(frameX + px(2), frameY + px(2), frameW - 2 * px(2), frameH - 2 * px(2)); // black line around the grid
+        shapes.setColor(BACKING);
+        shapes.rect(frameX + px(3), frameY + px(3), frameW - 2 * px(3), frameH - 2 * px(3)); // dark green backing, shows between the cells
 
         // 1 px light bevel along the top, inset by the corner radius so it never pokes past the rounded corners.
         // Drawn after the frame so the frame doesn't cover it.
         shapes.setColor(tone(edge, PANEL, 1.15f));
         shapes.rect(panelX + PANEL_RADIUS, panelY + PANEL_H - px(1), PANEL_W - 2 * PANEL_RADIUS, px(1));
 
-        // every cell as a dark void, then rooms on top
+        // every cell as a void (lighter than the backing), then rooms on top
         shapes.setColor(VOID);
         for (int gx = 0; gx < rooms.getRows(); gx++) {
             for (int gy = 0; gy < rooms.getCols(); gy++) shapes.rect(slotX(gy), slotY(gx), slotSize(), slotSize());
