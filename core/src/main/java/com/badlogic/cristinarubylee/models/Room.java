@@ -4,9 +4,11 @@ import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.RoomArt;
+import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
 public class Room {
@@ -17,6 +19,10 @@ public class Room {
     private final WallState wallX;
     private final WallState wallY;
 
+    private static final int GATE_TOP_PX = 79; // from the top of the walls image
+    private static final int GATE_X_PX = 139, GATE_Y_X_PX = 43; // from the left of the walls image: the wall along -x, the wall along -y
+
+    private final RoomArt art;
     private final Connector[] connectors = new Connector[4];
     private float wallXOpen = 0f, wallYOpen = 0f; // 1 means the gate is fully open
 
@@ -104,6 +110,35 @@ public class Room {
         }
     };
 
+    private final Drawable gateX = new Drawable() {
+        @Override
+        public float getDepth() { return gridX + gridY + 0.01f; }
+        @Override
+        public void draw(SpriteBatch batch) { drawGate(batch, art.gateRight, wallXOpen, GATE_X_PX); }
+        @Override
+        public float getOpacity() { return wallOpacity; }
+    };
+
+    private final Drawable gateY = new Drawable() {
+        @Override
+        public float getDepth() { return gridX + gridY + 0.01f; }
+        @Override
+        public void draw(SpriteBatch batch) { drawGate(batch, art.gateLeft, wallYOpen, GATE_Y_X_PX); }
+        @Override
+        public float getOpacity() { return wallOpacity; }
+    };
+
+    private void drawGate(SpriteBatch batch, Spritesheet sheet, float open, int leftPx) {
+        int frames = sheet.cols();
+        int frameW = sheet.texture().getWidth() / frames;
+        int frameH = sheet.texture().getHeight() / sheet.rows();
+        int frame = Math.round(MathUtils.clamp(open, 0f, 1f) * (frames - 1));
+        float x = snapPx(floorPxX()) + leftPx / Config.PIXELS_PER_UNIT + liftX;
+        float y = snapPx(floorPxY() + OFFSET_PX) + (wallsTexture.getHeight() - GATE_TOP_PX - frameH) / Config.PIXELS_PER_UNIT + liftY;
+        batch.draw(sheet.texture(), x, y, frameW / Config.PIXELS_PER_UNIT, frameH / Config.PIXELS_PER_UNIT,
+            frame * frameW, 0, frameW, frameH, false, false);
+    }
+
     /** Moves everything drawn for this room in world units. */
     public void setLift(float x, float y) { liftX = x; liftY = y; }
     public float getLiftX() { return liftX; }
@@ -122,10 +157,13 @@ public class Room {
     public void collectDrawables(Array<Drawable> drawables){
         drawables.add(walls);
         drawables.add(floor);
+        if (wallX == WallState.GATE) drawables.add(gateX);
+        if (wallY == WallState.GATE) drawables.add(gateY);
         drawables.addAll(props);
     }
 
     public Room(int x, int y, RoomArt art, RoomType type, WallState wallX, WallState wallY, boolean[] connectors){
+        this.art = art;
         gridX = x;
         gridY = y;
         visX = x;
@@ -140,7 +178,7 @@ public class Room {
         floorTexture = art.floor;
 
         for (int d = 0; d < 4; d++){
-           // N, E, S, W Connectors
+            // N, E, S, W Connectors
             this.connectors[d] = connectors[d] ? new Connector() : null;
         }
     }
@@ -289,6 +327,11 @@ public class Room {
     public boolean isWallYOpen() {
         return passable(wallY, wallYOpen);
     }
+
+    public float getWallXOpenAmount() { return wallXOpen; }
+    public float getWallYOpenAmount() { return wallYOpen; }
+    public void setWallXOpenAmount(float open) { wallXOpen = MathUtils.clamp(open, 0f, 1f); }
+    public void setWallYOpenAmount(float open) { wallYOpen = MathUtils.clamp(open, 0f, 1f); }
 
     /** Directions go in order of N, E, S, W */
     public Connector getConnector(int dir) {
