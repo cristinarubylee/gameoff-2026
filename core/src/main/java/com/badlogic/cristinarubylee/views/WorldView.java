@@ -15,10 +15,12 @@ public class WorldView {
     private static final float MIN_OPACITY = 0.01f;
 
     private final Viewport viewport;
+    private final Drawable glow; // the light on the floors
     private final Array<Drawable> drawables = new Array<>();
 
-    public WorldView(Viewport viewport) {
+    public WorldView(Viewport viewport, Drawable glow) {
         this.viewport = viewport;
+        this.glow = glow;
     }
 
     public void render(SpriteBatch batch, Array<Room> rooms, Player player){
@@ -27,6 +29,7 @@ public class WorldView {
             r.collectDrawables(drawables); // floor, walls and the room's props
         }
         drawables.add(player);
+        drawables.add(glow);
         drawables.sort(BY_DEPTH);
 
         batch.setProjectionMatrix(viewport.getCamera().combined);

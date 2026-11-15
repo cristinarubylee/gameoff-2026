@@ -31,7 +31,7 @@ public class Player implements Drawable, Collidable {
     private float liftX, liftY; // extra draw offset in world units, set by the ending along with the room's lift
 
     /** Starts from north, clockwise (0-7) */
-    private int direction = 5;
+    private int direction = 4;
     private float stateTime = 0f;
     private State state = State.Idle;
 

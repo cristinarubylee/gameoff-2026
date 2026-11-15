@@ -31,7 +31,8 @@ public class LevelTransitionController {
     private final RoomController rooms;
     private final ShiftDeviceView device;
     private final TiltShiftFilter tiltShift;
-    private final Runnable onDevicePlaced, onFinished;
+    private final PowerController power;
+    private final Runnable onFinished;
     private final float baseFocusHalf, baseBlurRadius; // tilt-shift settings to go back to on reset
 
     private Phase phase = Phase.INTRO;
@@ -39,13 +40,13 @@ public class LevelTransitionController {
     private float lift = 0f;
     private float riseDistance = 10f; // world units; set from the visible height so the room always leaves the screen
 
-    public LevelTransitionController(Player player, RoomController rooms, ShiftDeviceView device,
-                                     TiltShiftFilter tiltShift, Runnable onDevicePlaced, Runnable onFinished) {
+    public LevelTransitionController(Player player, RoomController rooms, ShiftDeviceView device, PowerController power,
+                                     TiltShiftFilter tiltShift, Runnable onFinished) {
         this.player = player;
         this.rooms = rooms;
         this.device = device;
         this.tiltShift = tiltShift;
-        this.onDevicePlaced = onDevicePlaced;
+        this.power = power;
         this.onFinished = onFinished;
         baseFocusHalf = tiltShift.focusHalfHeight;
         baseBlurRadius = tiltShift.maxRadius;
@@ -115,7 +116,7 @@ public class LevelTransitionController {
             case PLACING_DEVICE -> {
                 // Wait for the device to slide away and the interact animation to finish
                 if (device.isHidden() && !player.isInteracting() && !rooms.isAnySliding()) {
-                    onDevicePlaced.run();
+                    power.useEnd(); // the tablet goes on the lectern, then the glow fades out and the lectern turns blue
                     setPhase(Phase.SHOWING_DEVICE);
                 }
             }

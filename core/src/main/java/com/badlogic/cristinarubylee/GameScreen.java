@@ -34,8 +34,6 @@ public class GameScreen implements Screen {
     private float camX, camY;
     private float lastPx, lastPy;
     private boolean cameraInitialized = false;
-    private boolean playerHasMoved = false; // until the player first moves, the camera holds on the room center
-    private static final float MOVE_EPSILON = 0.0001f; // world units; smaller than this isn't counted as movement
     private static final float CAM_OFFSET_Y = 14f / Config.PIXELS_PER_UNIT;
     private static final float CAM_PULL = 0.85f; // 0 = locked to room center, 1 = locked to the player
     private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
@@ -90,6 +88,7 @@ public class GameScreen implements Screen {
     private final ShiftController shiftController;
     private final InteractionController interactionController;
     private final LevelTransitionController ending;
+    private final PowerController power;
     private Lectern startLectern, endLectern;
 
     public GameScreen(GDXRoot root, int levelIndex) {
@@ -107,7 +106,7 @@ public class GameScreen implements Screen {
         batch = root.batch;
 
         HashMap<String, Spritesheet> playerSpritesheets = getStringSpritesheetHashMap();
-        player = new Player(level.startX - 0.02f, level.startY + 0.16f, playerSpritesheets);
+        player = new Player(level.startX - 0.25f, level.startY - 0.25f, playerSpritesheets);
 
         Texture[][] walls = new Texture[][]{{load("room/walls_0_0.png"), load("room/walls_0_1.png")}, {load("room/walls_1_0.png"), load("room/walls_1_1.png")}};
         Spritesheet leftGate = new Spritesheet(load("room/left_gate.png"), 1, 55, 0f);
@@ -115,6 +114,7 @@ public class GameScreen implements Screen {
         RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate);
         Texture lectern = load("room/props/lectern.png");
         Spritesheet tablet = new Spritesheet(load("room/props/tablet.png"), 1, 16, 0.15f);
+        Texture runes = load("room/props/lectern_runes.png");
 
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
@@ -125,11 +125,11 @@ public class GameScreen implements Screen {
 
                 switch (def.type) {
                     case START -> {
-                        startLectern = new Lectern(1, 1, lectern, tablet, Lectern.LecternState.HOLDING);
+                        startLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.HOLDING);
                         room.add(startLectern);
                     }
                     case END -> {
-                        endLectern = new Lectern(1, 1, lectern, tablet, Lectern.LecternState.DORMANT);
+                        endLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.DORMANT);
                         room.add(endLectern);
                     }
                     default -> { }
@@ -148,7 +148,8 @@ public class GameScreen implements Screen {
         }
         interactionController = new InteractionController(roomController, player);
 
-        worldView = new WorldView(viewport);
+        power = new PowerController(roomController, player, startLectern, endLectern);
+        worldView = new WorldView(viewport, new GlowView(load("room/glow_halo.png"), load("room/glow_strip.png"), load("room/glow_cap.png"), roomController.getRooms(), power));
         debugView = new DebugView(viewport);
         shiftDeviceView = new ShiftDeviceView(roomController);
         shiftController = new ShiftController(roomController, shiftDeviceView);
@@ -160,7 +161,7 @@ public class GameScreen implements Screen {
         black = new Texture(pixel);
         textures.add(black);
         pixel.dispose();
-        ending = new LevelTransitionController(player, roomController, shiftDeviceView, tiltShift, () -> endLectern.placeTablet(), () -> root.nextLevel(levelIndex));
+        ending = new LevelTransitionController(player, roomController, shiftDeviceView, power, tiltShift, () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
@@ -222,8 +223,6 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
         boolean deviceUnlocked = isDeviceUnlocked();
-        // TODO: Have state change triggered by power system
-        if (deviceUnlocked && endLectern.getCurrentState() == Lectern.LecternState.DORMANT) endLectern.setCurrentState(Lectern.LecternState.POWERED);
         if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
         if (deviceUnlocked && ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
@@ -254,6 +253,7 @@ public class GameScreen implements Screen {
         interactionController.update(playing);
 
         roomController.update(delta);
+        power.update(delta);
         if (ending.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
         shiftDeviceView.update(delta);
         ending.update(delta);
@@ -279,30 +279,21 @@ public class GameScreen implements Screen {
             float py = player.getWorldY() + Player.getSpriteHeight() / 2f;
             boolean playerRoomSliding = r == null || r.isSliding();
 
-            if (!cameraInitialized) { // start centered on the room instead of swooping in
-                camX = r != null ? roomX : px;
-                camY = r != null ? roomY : py;
-                lastPx = px;
-                lastPy = py;
-                cameraInitialized = true;
-            }
-
-            // The camera holds on the room center until the player first moves
-            if (!playerHasMoved && (Math.abs(px - lastPx) > MOVE_EPSILON || Math.abs(py - lastPy) > MOVE_EPSILON)) {
-                playerHasMoved = true;
-            }
-            boolean holdCenter = !playerHasMoved && r != null;
-
             float tx, ty;
             if (playerRoomSliding) {
                 tx = px;
                 ty = py;
-            } else if (holdCenter) {
-                tx = roomX;
-                ty = roomY;
             } else {
                 tx = roomX + (px - roomX) * CAM_PULL;
                 ty = roomY + (py - roomY) * CAM_PULL;
+            }
+
+            if (!cameraInitialized) { // start exactly where the camera will settle, so nothing moves at the start
+                camX = tx;
+                camY = ty;
+                lastPx = px;
+                lastPy = py;
+                cameraInitialized = true;
             }
 
             if (playerRoomSliding) {

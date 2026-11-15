@@ -301,7 +301,7 @@ public class Room {
     }
 
     private boolean passable(WallState s, float open) {
-        return s == WallState.DOORWAY || (s == WallState.GATE && open >= 0.9f);
+        return s == WallState.DOORWAY || (s == WallState.GATE && open >= 0.5f);
     }
 
     private static boolean exceedsDoorways(float along, float half) {

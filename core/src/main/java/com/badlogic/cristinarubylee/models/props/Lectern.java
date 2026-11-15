@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -26,6 +27,10 @@ public class Lectern extends Interactable {
     private final Animation<TextureRegion> tabletSpin;
     private final float lecternHeight;
     private LecternState currentState;
+    public static final int RUNE_TOP = 5, RUNES = 7; // the rows of the lectern art that hold runes, counted from the top: RUNES rows from RUNE_TOP down
+    public final Color[] runes = new Color[RUNES]; // the colour of each row of runes, set by PowerController
+    private final Texture runeTex; // the lectern's size, white where there is a rune
+    public final Color halo = new Color(0f, 0f, 0f, 0f); // the light on the floor round it, set by PowerController; a is how strong
 
     private boolean tabletDriven; // until setTablet is called, the lectern animates the tablet itself
     private boolean tabletShown, tabletPlaced;
@@ -33,12 +38,14 @@ public class Lectern extends Interactable {
     private float idleTime, placedTime, spinTime;
     private long lastFrame = -1;
 
-    public Lectern(int localX, int localY, Texture tex, Spritesheet tablet, LecternState currentState) {
+    public Lectern(int localX, int localY, Texture tex, Spritesheet tablet, Texture runeTex, LecternState currentState) {
         super(localX, localY, tex, FOOTPRINT_TILES, FOOTPRINT_TILES, SPRITE_OFFSET_PX);
         Texture t = tablet.texture();
         TextureRegion[][] frames = TextureRegion.split(t, t.getWidth() / tablet.cols(), t.getHeight() / tablet.rows());
         this.tabletSpin = new Animation<>(tablet.frameRate(), frames[0]);
         this.lecternHeight = tex.getHeight();
+        this.runeTex = runeTex;
+        for (int i = 0; i < RUNES; i++) runes[i] = new Color(0.16f, 0.02f, 0.18f, 1f);
         this.currentState = currentState;
     }
 
@@ -88,6 +95,7 @@ public class Lectern extends Interactable {
             }
         }
         super.draw(batch);
+        drawRunes(batch);
 
         if (!tabletDriven) {
             float rise = tabletPlaced ? Interpolation.smooth.apply(MathUtils.clamp(placedTime / TABLET_RISE_SECONDS, 0f, 1f)) : 1f;
@@ -97,6 +105,21 @@ public class Lectern extends Interactable {
             tabletTime = tabletPlaced ? spinTime + TABLET_START_FRAMES * tabletSpin.getFrameDuration() : idleTime;
         }
         if (tabletShown) drawTablet(batch);
+    }
+
+    /** The runes are drawn over the lectern one row at a time, so each row can have its own colour. The circle on top is drawn in the top row's colour. */
+    private void drawRunes(SpriteBatch batch) {
+        float a = batch.getColor().a, w = tex.getWidth() / Config.PIXELS_PER_UNIT, h = 1f / Config.PIXELS_PER_UNIT;
+        float x = room.tileDrawX(localX, localY, tex.getWidth()) + room.getLiftX();
+        float y = getFootWorldY() - SPRITE_OFFSET_PX / Config.PIXELS_PER_UNIT + room.getLiftY();
+        for (int i = 0; i < RUNES; i++) {
+            int row = RUNE_TOP + i;
+            batch.setColor(runes[i].r, runes[i].g, runes[i].b, a);
+            batch.draw(runeTex, x, y + (tex.getHeight() - 1 - row) * h, w, h, 0, row, tex.getWidth(), 1, false, false);
+        }
+        batch.setColor(runes[0].r, runes[0].g, runes[0].b, a); // the little circle on top (rows 0-4 of the art) follows the top row of runes
+        batch.draw(runeTex, x, y + (tex.getHeight() - RUNE_TOP) * h, w, RUNE_TOP * h, 0, 0, tex.getWidth(), RUNE_TOP, false, false);
+        batch.setColor(1f, 1f, 1f, a);
     }
 
     private void drawTablet(SpriteBatch batch) {

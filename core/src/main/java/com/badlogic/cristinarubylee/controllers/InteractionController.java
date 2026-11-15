@@ -12,6 +12,7 @@ public class InteractionController {
     private final RoomController rooms;
     private final Player player;
     private final float REACH = 0.11f;
+    private Interactable pending; // E was pressed on this; it acts once the player's interact animation has finished
 
     public InteractionController(RoomController rooms, Player player){
         this.rooms = rooms;
@@ -19,6 +20,11 @@ public class InteractionController {
     }
 
     public void update(boolean canAct) {
+        if (pending != null && !player.isInteracting()) {
+            Interactable p = pending;
+            pending = null;
+            p.interact();
+        }
         focused = null;
         if (!canAct) return;
         Room room = rooms.getPlayerRoom(); // only the room the player is in has anything to interact with
@@ -37,7 +43,7 @@ public class InteractionController {
             float ty = Math.max(focused.getGridY() - focused.getHalfH(), Math.min(py, focused.getGridY() + focused.getHalfH()));
             if (tx == px && ty == py) { tx = focused.getGridX(); ty = focused.getGridY(); }
             player.faceToward(tx, ty);
-            focused.interact();
+            pending = focused;
             player.setState(Player.State.Interact);
         }
     }

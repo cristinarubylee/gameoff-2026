@@ -52,8 +52,9 @@ public abstract class Interactable implements Drawable, Collidable {
         return solid && overlaps(x, y, hw, hh);
     }
 
-    private float reachX() { return Math.max(Room.TILE_FOOT, halfW); }
-    private float reachY() { return Math.max(Room.TILE_FOOT, halfH); }
+    // The foot point is the front corner of the footprint, which is centered on its tile.
+    private float reachX() { return halfW; }
+    private float reachY() { return halfH; }
 
     @Override public float getGridX() { return room.getVisX() + Room.tileOffset(localX) + reachX() - halfW; }
     @Override public float getGridY() { return room.getVisY() + Room.tileOffset(localY) + reachY() - halfH; }
