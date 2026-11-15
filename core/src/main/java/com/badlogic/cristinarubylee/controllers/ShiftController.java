@@ -97,9 +97,8 @@ public class ShiftController {
         if (dragging || keyboardGrab) hoverOn = true; // grabbing a room is input too
 
         // The hover indicator stays on the pressed or grabbed room, or follows the keyboard, or is under the mouse.
-        // Off the grid it disappears, so it never lingers.
-        boolean show = dragging || keyboardGrab || keyboardCursor;
-        if (!show && view.isFullyOpen() && view.cellAt(Gdx.input.getX(), Gdx.input.getY(), cell)) {
+        boolean show = hoverOn && (dragging || keyboardGrab || keyboardCursor);
+        if (hoverOn && !show && view.isFullyOpen() && view.cellAt(Gdx.input.getX(), Gdx.input.getY(), cell)) {
             cursorX = cell.x;
             cursorY = cell.y;
             show = true;
