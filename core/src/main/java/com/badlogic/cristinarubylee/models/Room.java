@@ -36,8 +36,8 @@ public class Room {
 
     // Each room has a back wall along its -x edge and its -y edge. Walls sit inside the cell, so the floor you can
     // stand on is inset from those edges, except through the doorway. All in grid units; tune with the debug overlay (DebugView).
-    public static final float WALL_THICKNESS = 0.14f;
-    public static final float DOOR_CENTER = 0.03f; // measured along the wall from its middle (negative is toward the back corner)
+    public static final float WALL_THICKNESS = 0.12f;
+    public static final float DOOR_CENTER = 0.05f; // measured along the wall from its middle (negative is toward the back corner)
     public static final float DOOR_HALF_WIDTH = 0.16f;
     public static final int WALL_X = 1; // the wall along the -x edge
     public static final int WALL_Y = 2; // the wall along the -y edge
