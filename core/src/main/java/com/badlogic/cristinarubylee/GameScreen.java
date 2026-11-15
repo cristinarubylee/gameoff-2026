@@ -88,7 +88,7 @@ public class GameScreen implements Screen {
     private final ShiftController shiftController;
     private final InteractionController interactionController;
     private final LevelTransitionController ending;
-    private final PowerController power;
+    private final PowerController powerController;
     private Lectern startLectern, endLectern;
 
     public GameScreen(GDXRoot root, int levelIndex) {
@@ -148,10 +148,10 @@ public class GameScreen implements Screen {
         }
         interactionController = new InteractionController(roomController, player);
 
-        power = new PowerController(roomController, player, startLectern, endLectern);
-        worldView = new WorldView(viewport, new GlowView(load("room/glow_halo.png"), load("room/glow_strip.png"), load("room/glow_cap.png"), roomController.getRooms(), power));
+        powerController = new PowerController(roomController, player, startLectern, endLectern);
+        worldView = new WorldView(viewport, new GlowView(load("room/glow_halo.png"), load("room/glow_strip.png"), load("room/glow_cap.png"), roomController.getRooms(), powerController));
         debugView = new DebugView(viewport);
-        shiftDeviceView = new ShiftDeviceView(roomController);
+        shiftDeviceView = new ShiftDeviceView(roomController, powerController);
         shiftController = new ShiftController(roomController, shiftDeviceView);
 
         endingView = new EndingView();
@@ -161,7 +161,7 @@ public class GameScreen implements Screen {
         black = new Texture(pixel);
         textures.add(black);
         pixel.dispose();
-        ending = new LevelTransitionController(player, roomController, shiftDeviceView, power, tiltShift, () -> root.nextLevel(levelIndex));
+        ending = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
@@ -253,7 +253,7 @@ public class GameScreen implements Screen {
         interactionController.update(playing);
 
         roomController.update(delta);
-        power.update(delta);
+        powerController.update(delta);
         if (ending.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
         shiftDeviceView.update(delta);
         ending.update(delta);

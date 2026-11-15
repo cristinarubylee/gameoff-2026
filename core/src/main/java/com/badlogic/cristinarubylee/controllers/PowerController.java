@@ -51,7 +51,6 @@ public class PowerController {
     }
 
     public float getFlow() { return flow; }
-
     /** Called once the interaction has finished: the tablet goes on the end lectern and the glow starts to fade out. */
     public void useEnd() {
         used = true;
@@ -59,6 +58,12 @@ public class PowerController {
     }
 
     public float getGlow(Room room) { return glow.get(room, 0f); }
+
+    /** How much of the start lectern's glow shows: all of it until the end, when it fades out with the glow. */
+    public float getStartGlow() { return used ? glow.get(startRoom, 0f) : 1f; }
+
+    /** 0 to 1: how much the end lectern shows that the power has arrived (purple); it stays up while the lectern turns blue. */
+    public float getEndPurple() { return purple; }
 
     /** Grid units from a room's hub, the middle of the room, to its edge in that direction. */
     public static float length(int dir) { return 0.5f; }

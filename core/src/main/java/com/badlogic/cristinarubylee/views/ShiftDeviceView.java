@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.views;
 
+import com.badlogic.cristinarubylee.controllers.PowerController;
 import com.badlogic.cristinarubylee.controllers.RoomController;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
@@ -16,8 +17,10 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Draws the shift device. It is rendered into the same off-screen pixel buffer as the world,
@@ -34,8 +37,10 @@ public class ShiftDeviceView {
     private static final Color PANEL = new Color(0.35f, 0.40f, 0.31f, 1f); // panel face, frame and connectors
     private static final Color LINES = new Color(0f, 0f, 0f, 1f);
     private static final Color BACKING = new Color(0.25f, 0.28f, 0.225f, 1f); // dark green behind the grid, close to the panel's shaded bottom edge
-    private static final Color VOID = new Color(0.33f, 0.38f, 0.29f, 1f); // empty cells, slightly lighter than the backing
-    private static final Color ROOM = new Color(0.8f, 0.85f, 0.65f, 1f);
+    private static final Color VOID = new Color(0.29f, 0.33f, 0.26f, 1f); // empty cells, slightly lighter than the backing
+    private static final Color ROOM = new Color(0.66f, 0.72f, 0.53f, 1f); // a shown room: darker than the power's colour, so the power stands out on it
+    private static final Color POWER = new Color(1f, 0.96f, 0.60f, 1f);
+    private static final Color FOG = new Color(0.47f, 0.54f, 0.52f, 1f); // a room the player hasn't been in: it is there, but nothing about it shows
     private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f);
     private static final float DRAG_SHADE = 0.78f, LOCKED_SHADE = 0.45f, TARGET_SHADE = 2.5f;
 
@@ -43,8 +48,9 @@ public class ShiftDeviceView {
     private final Viewport viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
     private final ShapeRenderer shapes = new ShapeRenderer();
     private final RoomController rooms;
+    private final PowerController power; // where the power has got to, drawn along the connectors
     private final Vector2 tmp = new Vector2();
-    private final Color edge = new Color(), tint = new Color(); // scratch colors for shades
+    private final Color edge = new Color(), tint = new Color(), lit = new Color(), mix = new Color(), glowC = new Color(), endC = new Color(); // scratch colors for shades, fades and the power
 
     // Size of the visible area in world units (changes with the window)
     private float worldW = Config.WORLD_WIDTH, worldH = Config.WORLD_HEIGHT;
@@ -69,12 +75,17 @@ public class ShiftDeviceView {
         Slide(float row, float col) { fromRow = toRow = this.row = row; fromCol = toCol = this.col = col; }
     }
     private final Map<Room, Slide> slides = new IdentityHashMap<>();
+    private static final float REVEAL_SECONDS = 0.8f; // a room fades from fog to shown over this long
+    private final Map<Room, Float> reveal = new IdentityHashMap<>(); // 0 fogged to 1 shown, for every room
+    private boolean started;
+    private final Set<Room> seen = Collections.newSetFromMap(new IdentityHashMap<>()); // the rooms the player has been in; only these show their connectors and markers
 
     // Recomputed every update so drawing and hit-testing use the same layout
     private float panelX, panelY, frameX, frameY, frameW, frameH, cell, mapX, mapTop;
 
-    public ShiftDeviceView(RoomController rooms) {
+    public ShiftDeviceView(RoomController rooms, PowerController power) {
         this.rooms = rooms;
+        this.power = power;
         layout();
     }
 
@@ -138,6 +149,17 @@ public class ShiftDeviceView {
     }
 
     public void update(float dt) {
+        Room here = rooms.getPlayerRoom();
+        if (here != null) seen.add(here); // a room is revealed the first time the player stands in it
+        Array<Room> all = rooms.getRooms();
+        if (power.getEndPurple() > 0f) for (int i = 0; i < all.size; i++) if (all.get(i).getType() == Room.RoomType.END) seen.add(all.get(i)); // the end shows once the power has arrived
+        for (int i = 0; i < all.size; i++) { // and fades from fog to shown, except the rooms already seen when the level starts
+            Room r = all.get(i);
+            float v = reveal.containsKey(r) ? reveal.get(r) : 0f, target = seen.contains(r) ? 1f : 0f;
+            v = !started ? target : v + MathUtils.clamp(target - v, -dt / REVEAL_SECONDS, dt / REVEAL_SECONDS);
+            reveal.put(r, v);
+        }
+        started = true;
         float target = open ? 1f : 0f;
         // Constant linear step: openAmount is the "time" fed to the easing in layout()
         openAmount = MathUtils.clamp(openAmount + MathUtils.clamp(target - openAmount, -2f * dt, 2f * dt), 0f, 1f);
@@ -398,18 +420,20 @@ public class ShiftDeviceView {
      *   and a ring with a dot for the end (where it has to arrive). The shape alone tells them apart.
      */
     private void drawRoom(Room r) {
+        float rv = Interpolation.smooth.apply(MathUtils.clamp(reveal.containsKey(r) ? reveal.get(r) : 0f, 0f, 1f)); // 0 is fog, 1 is fully shown
         Room.RoomType type = r.getType();
         boolean start = type == Room.RoomType.START, end = type == Room.RoomType.END, locked = isLocked(r);
         float x = roomX(r), y = roomY(r), s = slotSize(), b = px(1);
         int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);
 
         boolean hovered = r.getGridX() == cursorX && r.getGridY() == cursorY;
-        // locked rooms are a slightly darker tile, and the hovered room is darker still by the same amount
-        Color base = tone(tint, ROOM, (locked ? 0.88f : 1f) * (hovered ? 0.82f : 1f));
+        // the tile fades from fog to a shown room; locked rooms are a slightly darker tile, and the hovered room is darker still by the same amount
+        Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (locked ? 1f - 0.12f * rv : 1f) * (hovered ? 0.82f : 1f));
         shapes.setColor(base);
         shapes.rect(x, y, s, s);
+        if (rv <= 0.001f) return; // still fog: a plain tile, with nothing on it
         // raised rooms are light on top and dark on the bottom; unmovable rooms are the other way round
-        float top = locked ? 0.78f : 1.18f, bottom = locked ? 1.18f : 0.78f;
+        float top = MathUtils.lerp(1f, locked ? 0.78f : 1.18f, rv), bottom = MathUtils.lerp(1f, locked ? 1.18f : 0.78f, rv);
         shapes.setColor(tone(edge, base, top));
         shapes.rect(x, y + s - b, s, b);
         shapes.setColor(tone(edge, base, bottom));
@@ -417,34 +441,82 @@ public class ShiftDeviceView {
 
         if (locked) { // rivets in the corners, 1 px on small cells so they never crowd the connector
             boolean big = slotPx >= 20;
-            float in = px(big ? 3 : 2), rv = px(big ? 2 : 1);
-            shapes.setColor(tone(edge, base, 0.65f));
-            shapes.rect(x + in, y + in, rv, rv);
-            shapes.rect(x + s - in - rv, y + in, rv, rv);
-            shapes.rect(x + in, y + s - in - rv, rv, rv);
-            shapes.rect(x + s - in - rv, y + s - in - rv, rv, rv);
+            float in = px(big ? 3 : 2), rvt = px(big ? 2 : 1);
+            shapes.setColor(mix.set(base).lerp(tone(edge, base, 0.65f), rv));
+            shapes.rect(x + in, y + in, rvt, rvt);
+            shapes.rect(x + s - in - rvt, y + in, rvt, rvt);
+            shapes.rect(x + in, y + s - in - rvt, rvt, rvt);
+            shapes.rect(x + s - in - rvt, y + s - in - rvt, rvt, rvt);
         }
 
-        // connectors: a thin bar from the middle of the tile out to each side that has one, kept centered
         int barPx = matchParity(slotPx, Math.max(1, slotPx / 6));
+        int nodePx = nodePx(slotPx, barPx);
+        float startGlow = start ? power.getStartGlow() * rv : 0f;
+        float endGlow = end ? power.getEndPurple() * rv : 0f;
+        glowC.set(POWER); // the start: blue while its tablet is on it, then the power's colour
+        endC.set(POWER);// the end: purple once the power has arrived, then blue once its tablet is placed
+
+        // connectors: a thin bar from the middle of the tile out to each side that has one, kept centered
         float bar = px(barPx), mid = (s - bar) / 2f;
-        shapes.setColor(PANEL);
+        shapes.setColor(mix.set(base).lerp(PANEL, rv));
         if (r.getConnector(0) != null) shapes.rect(x + mid, y + mid, bar, s - mid); // North
         if (r.getConnector(1) != null) shapes.rect(x + mid, y + mid, s - mid, bar); // East
         if (r.getConnector(2) != null) shapes.rect(x + mid, y, bar, mid + bar); // South
         if (r.getConnector(3) != null) shapes.rect(x, y + mid, mid + bar, bar); // West
 
-        if (start || end) hub(x, y, slotPx, barPx, end, base);
+        // the power: each lit stretch of a connector is drawn in the power's colour, as bright as the room's glow, with a soft edge
+        float glow = power.getGlow(r) * rv;
+        if (glow > 0.001f) {
+            shapes.setColor(lit.set(base).lerp(POWER, glow * 0.35f));
+            for (int d = 0; d < 4; d++) {
+                Room.Connector c = r.getConnector(d);
+                if (c != null && c.isLit()) litBar(x, y, s, slotPx, barPx + 2, d, c.getLitFrom(), c.getLitTo());
+            }
+            shapes.setColor(lit.set(PANEL).lerp(POWER, glow));
+            for (int d = 0; d < 4; d++) {
+                Room.Connector c = r.getConnector(d);
+                if (c != null && c.isLit()) litBar(x, y, s, slotPx, barPx, d, c.getLitFrom(), c.getLitTo());
+            }
+        }
+
+        if (start || end) {
+            Color node = mix.set(base).lerp(PANEL, rv);
+            if (start) node.lerp(glowC, startGlow); // plain colour, no gradient
+            else node.lerp(endC, endGlow);
+            hub(x, y, slotPx, nodePx, barPx, end, base, node);
+        }
+    }
+
+    /** The size of the square at the middle of a start or end room, on whole pixels so it sits centered. */
+    private static int nodePx(int slotPx, int barPx) { return matchParity(slotPx, Math.max(barPx + 2, Math.round(slotPx * 0.4f))); }
+
+    /**
+     * The part of a connector from fraction from to fraction to of its length (0 at the middle of the tile, 1 at its edge), on whole pixels.
+     * Where it starts at the middle it covers the bar's whole end, so the corner of a bend is filled.
+     */
+    private void litBar(float x, float y, float s, int slotPx, int barPx, int d, float from, float to) {
+        float mid = (s - px(barPx)) / 2f, c = slotPx / 2f;
+        boolean forward = d == 0 || d == 1; // North and East run toward higher x or y
+        int lo, hi;
+        if (forward) {
+            lo = from <= 0f ? (slotPx - barPx) / 2 : Math.round(c + from * c);
+            hi = Math.round(c + to * c);
+        } else {
+            hi = from <= 0f ? (slotPx + barPx) / 2 : Math.round(c - from * c);
+            lo = Math.round(c - to * c);
+        }
+        if (hi <= lo) return;
+        if (d == 0 || d == 2) shapes.rect(x + mid, y + px(lo), px(barPx), px(hi - lo)); // North and South run up and down
+        else shapes.rect(x + px(lo), y + mid, px(hi - lo), px(barPx)); // East and West run across
     }
 
     /**
      * The marker at the middle of a start or end room, drawn in the connector's color. Its size is picked so it sits
      * exactly centered on whole pixels: solid for the start, a ring with a dot for the end.
      */
-    private void hub(float x, float y, int slotPx, int barPx, boolean ring, Color base) {
-        int nodePx = matchParity(slotPx, Math.max(barPx + 2, Math.round(slotPx * 0.4f)));
+    private void hub(float x, float y, int slotPx, int nodePx, int barPx, boolean ring, Color base, Color node) {
         float n = px(nodePx), o = px((slotPx - nodePx) / 2);
-        shapes.setColor(PANEL);
+        shapes.setColor(node);
         shapes.rect(x + o, y + o, n, n);
         if (!ring) return;
         int ringPx = nodePx >= 9 ? 2 : 1, holePx = nodePx - 2 * ringPx;
@@ -453,7 +525,7 @@ public class ShiftDeviceView {
         shapes.rect(x + o + t, y + o + t, n - 2 * t, n - 2 * t); // hollow it out
         int dotPx = (slotPx % 2 == 0 ? 2 : 1) + (holePx >= 7 ? 2 : 0); // matches the slot's parity so it stays centered
         if (holePx - dotPx >= 2) {
-            shapes.setColor(PANEL);
+            shapes.setColor(node);
             shapes.rect(x + px((slotPx - dotPx) / 2), y + px((slotPx - dotPx) / 2), px(dotPx), px(dotPx));
         }
     }
