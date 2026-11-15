@@ -31,7 +31,7 @@ public class ShiftDeviceView {
     private static final float FRAME_H = snap(PANEL_H - BOTTOM_EDGE); // the most space the grid's frame can use; it stops above the bottom edge
     private static final int[] DX = {-1, 1, 0, 0}, DY = {0, 0, -1, 1};
 
-    private static final Color PANEL = new Color(0.56f, 0.63f, 0.50f, 1f);
+    private static final Color PANEL = new Color(0.35f, 0.40f, 0.31f, 1f); // panel face, frame and connectors
     private static final Color LINES = new Color(0f, 0f, 0f, 1f);
     private static final Color BACKING = new Color(0.25f, 0.28f, 0.225f, 1f); // dark green behind the grid, close to the panel's shaded bottom edge
     private static final Color VOID = new Color(0.33f, 0.38f, 0.29f, 1f); // empty cells, slightly lighter than the backing

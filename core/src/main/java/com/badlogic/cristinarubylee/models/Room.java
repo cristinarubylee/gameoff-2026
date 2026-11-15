@@ -19,7 +19,7 @@ public class Room {
     private final WallState wallX;
     private final WallState wallY;
 
-    private static final int GATE_TOP_PX = 79; // from the top of the walls image
+    private static final int GATE_TOP_PX = 80; // from the top of the walls image
     private static final int GATE_X_PX = 139, GATE_Y_X_PX = 43; // from the left of the walls image: the wall along -x, the wall along -y
 
     private final RoomArt art;
@@ -37,7 +37,7 @@ public class Room {
     // Each room has a back wall along its -x edge and its -y edge. Walls sit inside the cell, so the floor you can
     // stand on is inset from those edges, except through the doorway. All in grid units; tune with the debug overlay (DebugView).
     public static final float WALL_THICKNESS = 0.14f;
-    public static final float DOOR_CENTER = 0.07f; // measured along the wall from its middle (negative is toward the back corner)
+    public static final float DOOR_CENTER = 0.03f; // measured along the wall from its middle (negative is toward the back corner)
     public static final float DOOR_HALF_WIDTH = 0.16f;
     public static final int WALL_X = 1; // the wall along the -x edge
     public static final int WALL_Y = 2; // the wall along the -y edge
@@ -54,7 +54,7 @@ public class Room {
     private static final float SURFACE_H_PX = 106f;
     private static final float STEP_X_PX = SURFACE_W_PX / 2f;
     private static final float STEP_Y_PX = SURFACE_H_PX / 2f;
-    private static final float OFFSET_PX = 62f;
+    private static final float OFFSET_PX = 60f;
 
     private static final float stepX = STEP_X_PX / Config.PIXELS_PER_UNIT;
     private static final float stepY = STEP_Y_PX / Config.PIXELS_PER_UNIT;
