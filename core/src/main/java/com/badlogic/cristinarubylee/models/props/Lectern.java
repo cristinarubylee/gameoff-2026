@@ -27,7 +27,7 @@ public class Lectern extends Interactable {
     private final Animation<TextureRegion> tabletSpin;
     private final float lecternHeight;
     private LecternState currentState;
-    public static final int RUNE_TOP = 5, RUNES = 7; // the rows of the lectern art that hold runes, counted from the top: RUNES rows from RUNE_TOP down
+    public static final int RUNE_TOP = 1, RUNES = 12; // the rows of the lectern art that hold runes, counted from the top: RUNES rows from RUNE_TOP down
     public final Color[] runes = new Color[RUNES]; // the colour of each row of runes, set by PowerController
     private final Texture runeTex; // the lectern's size, white where there is a rune
     public final Color halo = new Color(0f, 0f, 0f, 0f); // the light on the floor round it, set by PowerController; a is how strong
@@ -117,8 +117,6 @@ public class Lectern extends Interactable {
             batch.setColor(runes[i].r, runes[i].g, runes[i].b, a);
             batch.draw(runeTex, x, y + (tex.getHeight() - 1 - row) * h, w, h, 0, row, tex.getWidth(), 1, false, false);
         }
-        batch.setColor(runes[0].r, runes[0].g, runes[0].b, a); // the little circle on top (rows 0-4 of the art) follows the top row of runes
-        batch.draw(runeTex, x, y + (tex.getHeight() - RUNE_TOP) * h, w, RUNE_TOP * h, 0, 0, tex.getWidth(), RUNE_TOP, false, false);
         batch.setColor(1f, 1f, 1f, a);
     }
 

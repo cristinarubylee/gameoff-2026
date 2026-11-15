@@ -39,6 +39,7 @@ public class ShiftController {
     private boolean wasOpen;
     private int cursorX, cursorY;
     private boolean keyboardCursor; // true while the keyboard is steering the cursor; moving the mouse hands it back
+    private boolean hoverOn; // false from opening until the first real input; nothing is hovered or outlined while it is false
 
     // Mouse drag. The direction is picked once the mouse leaves the dead zone and then kept (see pickDirection).
     private boolean dragging;
@@ -65,7 +66,9 @@ public class ShiftController {
         if (open && !wasOpen) {
             cursorX = MathUtils.clamp(rooms.getFocusCellX(), 0, rooms.getRows() - 1);
             cursorY = MathUtils.clamp(rooms.getFocusCellY(), 0, rooms.getCols() - 1);
-            keyboardCursor = true; // start on the focus cell; the first mouse movement takes over
+            keyboardCursor = true; // the keyboard cursor starts on the focus cell; the first mouse movement takes over
+            hoverOn = false; // but nothing shows until the player actually does something
+            heldX = heldY = 0;
         }
         wasOpen = open;
 
@@ -77,7 +80,10 @@ public class ShiftController {
             return;
         }
 
-        if (Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0 || Gdx.input.justTouched()) keyboardCursor = false;
+        if (Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0 || Gdx.input.justTouched()) {
+            keyboardCursor = false;
+            hoverOn = true; // moving or clicking the mouse is input
+        }
         if (keyboardGrab && Gdx.input.justTouched()) endKeyboardGrab(false); // a mouse press takes over right away
 
         if (dragging) {
@@ -87,6 +93,8 @@ public class ShiftController {
         } else if (!(Gdx.input.justTouched() && startMouse())) {
             browseKeys(Gdx.graphics.getDeltaTime());
         }
+
+        if (dragging || keyboardGrab) hoverOn = true; // grabbing a room is input too
 
         // The hover indicator stays on the pressed or grabbed room, or follows the keyboard, or is under the mouse.
         // Off the grid it disappears, so it never lingers.
@@ -178,7 +186,10 @@ public class ShiftController {
         if (dx != 0) dy = 0;
         if (dx != 0 || dy != 0) {
             keyboardCursor = true;
-            if (repeat(dx, dy, dt)) moveCursor(dx, dy);
+            if (repeat(dx, dy, dt)) {
+                if (hoverOn) moveCursor(dx, dy); // the very first press only reveals the cursor where it is
+                hoverOn = true;
+            }
         } else {
             heldX = heldY = 0;
             if (pressed(GRAB)) grab();
@@ -191,6 +202,7 @@ public class ShiftController {
     }
 
     private void grab() {
+        hoverOn = true; // Space or Enter is input
         if (!keyboardCursor) { // the mouse was steering: act on the room under it, or just bring the cursor back
             boolean over = view.isFullyOpen() && view.cellAt(Gdx.input.getX(), Gdx.input.getY(), cell);
             keyboardCursor = true;

@@ -41,8 +41,13 @@ public class ShiftDeviceView {
     private static final Color ROOM = new Color(0.66f, 0.72f, 0.53f, 1f); // a shown room: darker than the power's colour, so the power stands out on it
     private static final Color POWER = new Color(1f, 0.96f, 0.60f, 1f);
     private static final Color FOG = new Color(0.47f, 0.54f, 0.52f, 1f); // a room the player hasn't been in: it is there, but nothing about it shows
-    private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f);
-    private static final float DRAG_SHADE = 0.78f, LOCKED_SHADE = 0.45f, TARGET_SHADE = 2.5f;
+    private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f); // the one accent colour: the frame on a slot a room will move into
+    private static final Color INVALID_MARK = new Color(0.78f, 0.20f, 0.16f, 1f); // tint for a room that can't move or a push that was refused
+    private static final float TARGET_SHADE = 2.5f; // the will-move frame is pale, because the target is a dark slot
+    private static final float HOVER_PULSE = 0.10f; // a hovered, movable room breathes between 1.0 and 1.1 times its brightness
+    private static final float SELECT_TILE = 1.12f; // the selected room's tile is lightened by this much
+    private static final float SELECT_EDGE = 0.45f; // the selected room's outline: the room colour times this
+    private static final float BRACKET_SHADE = 0.7f; // how much darker than its tile the locked-room brackets are
 
     private final OrthographicCamera camera = new OrthographicCamera();
     private final Viewport viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
@@ -59,9 +64,14 @@ public class ShiftDeviceView {
 
     private boolean open = false;
     private float openAmount = 0f; // 0 is hidden, 1 is fully shown
+    private float clock = 0f; // seconds since the view was made, drives the hover pulse
     private int cursorX = -1, cursorY = -1;
+    // Opening the device doesn't hover anything. The cell the player stands in when it opens is ignored until the
+    // cursor moves to another cell (mouse or keyboard) or a drag starts; then hovering is armed.
+    private boolean armed = true;
+    private int openX = -1, openY = -1;
     // A room being pushed on: while the mouse is held it is pulled a few pixels toward the push (setPull), and once
-    // let go it shakes along that direction (shakeAt). Both show a dark outline that moves with the room.
+    // let go it shakes along that direction (shakeAt). Both flash the room red and drop its shadow.
     private Room pullRoom;
     private int pullUX, pullUY; // direction of the push on screen (right and up are positive)
     private float pullAmount, pullShown; // 0 to 1 as asked for, and the eased value actually drawn
@@ -77,6 +87,7 @@ public class ShiftDeviceView {
     private final Map<Room, Slide> slides = new IdentityHashMap<>();
     private static final float REVEAL_SECONDS = 0.8f; // a room fades from fog to shown over this long
     private final Map<Room, Float> reveal = new IdentityHashMap<>(); // 0 fogged to 1 shown, for every room
+    private final Map<Room, Float> lift = new IdentityHashMap<>(); // how high each room is raised, in pixels, eased; it shows as the size of the room's shadow
     private boolean started;
     private final Set<Room> seen = Collections.newSetFromMap(new IdentityHashMap<>()); // the rooms the player has been in; only these show their connectors and markers
 
@@ -89,12 +100,25 @@ public class ShiftDeviceView {
         layout();
     }
 
-    public void toggle() { open = !open; }
+    public void toggle() {
+        open = !open;
+        if (open) disarmCursor();
+    }
     public void close() { open = false; }
     public boolean isOpen() { return open; }
     public boolean isFullyOpen() { return open && openAmount >= 1f; }
     public boolean isHidden() { return !open && openAmount <= 0f; }
     public float getCellSize() { return cell; }
+
+    /** Nothing is hovered on opening, not even the player's own room, until the cursor moves or a drag starts. */
+    private void disarmCursor() {
+        Room here = rooms.getPlayerRoom();
+        openX = here != null ? here.getGridX() : -1;
+        openY = here != null ? here.getGridY() : -1;
+        armed = false;
+        cursorX = -1;
+        cursorY = -1;
+    }
 
     public boolean noRoomAt(int gx, int gy) { return roomAt(gx, gy) == null; }
 
@@ -104,7 +128,7 @@ public class ShiftDeviceView {
         return r != null && isLocked(r);
     }
 
-    /** Pulls the room at (gx, gy) a few pixels toward (dx, dy), with a dark outline, until clearPull(). amount is 0 to 1. */
+    /** Pulls the room at (gx, gy) a few pixels toward (dx, dy), with a red flash, until clearPull(). amount is 0 to 1. */
     public void setPull(int gx, int gy, int dx, int dy, float amount) {
         Room r = roomAt(gx, gy);
         if (r != pullRoom) pullShown = 0f;
@@ -144,11 +168,21 @@ public class ShiftDeviceView {
     }
 
     public void setCursor(int gx, int gy) {
+        if (!armed) {
+            if (gx == openX && gy == openY) { // still on the cell the device opened on: not a real move yet
+                cursorX = -1;
+                cursorY = -1;
+                return;
+            }
+            armed = true;
+        }
         cursorX = gx;
         cursorY = gy;
     }
 
     public void update(float dt) {
+        clock += dt;
+        if (rooms.getDragged() != null) armed = true; // grabbing a room is input too
         Room here = rooms.getPlayerRoom();
         if (here != null) seen.add(here); // a room is revealed the first time the player stands in it
         Array<Room> all = rooms.getRooms();
@@ -158,6 +192,8 @@ public class ShiftDeviceView {
             float v = reveal.containsKey(r) ? reveal.get(r) : 0f, target = seen.contains(r) ? 1f : 0f;
             v = !started ? target : v + MathUtils.clamp(target - v, -dt / REVEAL_SECONDS, dt / REVEAL_SECONDS);
             reveal.put(r, v);
+            float l = lift.containsKey(r) ? lift.get(r) : 0f; // and rises or settles toward its lift, quickly
+            lift.put(r, l + (liftTarget(r) - l) * Math.min(1f, dt * 22f));
         }
         started = true;
         float target = open ? 1f : 0f;
@@ -210,7 +246,7 @@ public class ShiftDeviceView {
     /** c darkened (k below 1) or lightened (k above 1), written into out so nothing is allocated per frame. */
     private static Color tone(Color out, Color c, float k) { return out.set(c.r * k, c.g * k, c.b * k, 1f).clamp(); }
 
-    /** The select color times k. Every outline state is one of these. */
+    /** The accent green times k. Only the will-move frame uses it now. */
     private Color shade(float k) { return tone(edge, HOVER_MARK, k); }
 
     /**
@@ -269,8 +305,6 @@ public class ShiftDeviceView {
         roundRect(panelX, panelY + BOTTOM_EDGE, PANEL_W, PANEL_H - BOTTOM_EDGE, PANEL_RADIUS);
 
         shapes.rect(frameX, frameY, frameW, frameH); // the grid's frame, same color as the panel
-        shapes.setColor(LINES);
-        shapes.rect(frameX + px(2), frameY + px(2), frameW - 2 * px(2), frameH - 2 * px(2)); // black line around the grid
         shapes.setColor(BACKING);
         shapes.rect(frameX + px(3), frameY + px(3), frameW - 2 * px(3), frameH - 2 * px(3)); // dark green backing, shows between the cells
 
@@ -285,11 +319,14 @@ public class ShiftDeviceView {
             for (int gy = 0; gy < rooms.getCols(); gy++) shapes.rect(slotX(gy), slotY(gx), slotSize(), slotSize());
         }
 
+        // Rooms on the panel first, then the drag target's ghost, then raised rooms, so a raised room's shadow
+        // always falls over its neighbours and over the ghost
         Array<Room> list = rooms.getRooms();
-        for (int i = 0; i < list.size; i++) drawRoom(list.get(i));
-
-        drawCursor();
+        for (int i = 0; i < list.size; i++) if (liftPx(list.get(i)) <= 0) drawRoom(list.get(i));
         drawDragPreview();
+        for (int i = 0; i < list.size; i++) if (liftPx(list.get(i)) > 0) drawRoom(list.get(i));
+        Room selected = rooms.getDragged();
+        if (selected != null) drawSelection(selected);
 
         // The player is a whole-pixel square (a circle lands between pixels when the cell is odd)
         int slotPx = Math.round(slotSize() * Config.PIXELS_PER_UNIT), markPx = slotPx >= 20 ? 5 : 3;
@@ -300,44 +337,73 @@ public class ShiftDeviceView {
         shapes.setColor(Color.WHITE);
         shapes.rect(mx, my, px(markPx), px(markPx));
 
-        drawReject();
-
         shapes.end();
     }
 
-    /** The room stays put while dragging. The slot it would move to fills in, and lights up once letting go will move it. */
+    /**
+     * Where a drag would drop the room: a ghost of it grows into the empty slot, with its connectors and, for a start
+     * or end room, its centre hub (solid for the start, ring and dot for the end), all drawn at the ghost's current
+     * size. If the player hasn't been in the room yet the ghost stays a plain tile, so the fog isn't given away.
+     * Once letting go will move it, the ghost brightens and gets a pale green frame.
+     */
     private void drawDragPreview() {
         Room dragged = rooms.getDragged();
-        if (dragged == null || dragged == pullRoom) return; // a pushed room is drawn by drawReject
-
-        // While the room is shaking (an invalid direction was tried) its dark outline moves with it, so don't draw this one too
-        if (!isShaking(dragged)) {
-            shapes.setColor(shade(DRAG_SHADE));
-            frame(dragged.getGridX(), dragged.getGridY());
-        }
-
+        if (dragged == null || dragged == pullRoom) return; // a pushed room is flashing and dropped instead
         float amount = rooms.getDragAmount();
         if (amount <= 0f) return;
         float tx = dragged.getGridX() + rooms.getDragDX();
         float ty = dragged.getGridY() + rooms.getDragDY();
+        boolean will = rooms.dragWillMove();
 
-        // The target grows in whole pixels, kept centered by matching the slot's odd or even size
+        // The ghost grows in whole pixels, kept centered by matching the slot's odd or even size
         int fullPx = Math.round(slotSize() * Config.PIXELS_PER_UNIT);
         int sizePx = matchParity(fullPx, Math.min(fullPx, Math.round(fullPx * amount)));
         float size = px(sizePx), inset = px((fullPx - sizePx) / 2);
-        shapes.setColor(tone(edge, VOID, 1.6f)); // the slot a room would move to
-        shapes.rect(slotX(ty) + inset, slotY(tx) + inset, size, size);
+        float gx0 = slotX(ty) + inset, gy0 = slotY(tx) + inset;
 
-        if (rooms.dragWillMove()) {
-            shapes.setColor(shade(TARGET_SHADE)); // pale, because the target is a dark slot
+        shapes.setColor(mix.set(VOID).lerp(ROOM, will ? 0.6f : 0.35f)); // the ghost's tile; mix keeps this colour for the parts below
+        shapes.rect(gx0, gy0, size, size);
+
+        float known = shown(dragged); // 0 if the player hasn't been in this room yet
+        if (known > 0.001f && sizePx >= 6) {
+            int barPx = matchParity(sizePx, Math.max(1, sizePx / 6));
+            float bar = px(barPx), mid = (size - bar) / 2f;
+            lit.set(mix).lerp(PANEL, known * (will ? 1f : 0.7f)); // connector and hub colour
+            shapes.setColor(lit);
+            if (dragged.getConnector(0) != null) shapes.rect(gx0 + mid, gy0 + mid, bar, size - mid); // North
+            if (dragged.getConnector(1) != null) shapes.rect(gx0 + mid, gy0 + mid, size - mid, bar); // East
+            if (dragged.getConnector(2) != null) shapes.rect(gx0 + mid, gy0, bar, mid + bar); // South
+            if (dragged.getConnector(3) != null) shapes.rect(gx0, gy0 + mid, mid + bar, bar); // West
+
+            Room.RoomType type = dragged.getType();
+            boolean start = type == Room.RoomType.START, end = type == Room.RoomType.END;
+            if (start || end) hub(gx0, gy0, sizePx, nodePx(sizePx, barPx), barPx, end, mix, lit);
+        }
+
+        if (will) {
+            shapes.setColor(shade(TARGET_SHADE)); // pale green, because the target is a dark slot
             frame(tx, ty);
         }
+    }
+
+    /**
+     * The selected room's edge: a still 1 px dark outline on its tile. It is left out while the room is
+     * flashing red from a refused push.
+     */
+    private void drawSelection(Room r) {
+        if (r == pullRoom || isShaking(r)) return;
+        float x = roomX(r), y = roomY(r), s = slotSize(), t = px(1);
+        shapes.setColor(tone(edge, ROOM, SELECT_EDGE));
+        shapes.rect(x, y, s, t);
+        shapes.rect(x, y + s - t, s, t);
+        shapes.rect(x, y + t, t, s - 2 * t);
+        shapes.rect(x + s - t, y + t, t, s - 2 * t);
     }
 
     // Seams and outlines thin out on small cells so the rooms keep as much room as possible
     private int cellPx() { return Math.round(cell * Config.PIXELS_PER_UNIT); }
     private int linePx() { return cellPx() >= 16 ? 2 : 1; } // dark line between neighbouring tiles (keep it even)
-    private int outlinePx() { return cellPx() >= 20 ? 2 : 1; } // hover and drag outlines
+    private int outlinePx() { return cellPx() >= 20 ? 2 : 1; } // the will-move frame
     // Rounded to whole pixels, so a room sliding between cells never lands between pixels
     private float slotX(float gy) { return mapX + px(Math.round(gy * cellPx())) + px(linePx() / 2); }
     private float slotY(float gx) { return mapTop - px(Math.round((gx + 1) * cellPx())) + px(linePx() / 2); }
@@ -357,20 +423,6 @@ public class ShiftDeviceView {
 
     private boolean isOpenSlot(int gx, int gy) { return !rooms.outOfBounds(gx, gy) && roomAt(gx, gy) == null; }
 
-    /**
-     * The hovered room is drawn a little darker (see drawRoom) and outlined in the select color. Over a room that
-     * can't move, locked or boxed in, the outline is the darkest shade instead.
-     */
-    private void drawCursor() {
-        if (rooms.outOfBounds(cursorX, cursorY)) return;
-        Room under = roomAt(cursorX, cursorY);
-        // A room that is being pulled or shaken has its own dark outline that moves with it, so skip this one
-        // (it stays on the slot and would show underneath as a second outline)
-        if (under != null && (under == pullRoom || isShaking(under))) return;
-        shapes.setColor(shade(canSlide(under) ? 1f : LOCKED_SHADE));
-        frame(cursorX, cursorY);
-    }
-
     /** True if the room can slide somewhere: it isn't locked and has an empty cell next to it. */
     private boolean canSlide(Room r) {
         if (r == null || isLocked(r)) return false;
@@ -380,12 +432,23 @@ public class ShiftDeviceView {
         return false;
     }
 
-    /** The darkest outline follows the room while it is pulled and while it shakes, then disappears. */
-    private void drawReject() {
-        Room r = pullRoom != null ? pullRoom : isShaking(shakeRoom) ? shakeRoom : null;
-        if (r == null) return;
-        shapes.setColor(shade(LOCKED_SHADE));
-        frameAt(roomX(r), roomY(r));
+    /** How high a room wants to be raised, in pixels (the size of its shadow): the selected room most, a hovered movable room 1 px, and a room that was pushed on not at all. */
+    private float liftTarget(Room r) {
+        Room dragged = rooms.getDragged();
+        if (r == dragged) return (r == pullRoom || isShaking(r)) ? 0f : (cellPx() >= 20 ? 3f : 2f); // a refused push drops it back down
+        if (dragged != null) return 0f; // mid-drag, only the dragged room is raised
+        boolean hovered = r.getGridX() == cursorX && r.getGridY() == cursorY;
+        return hovered && canSlide(r) ? 1f : 0f;
+    }
+
+    private int liftPx(Room r) {
+        Float v = lift.get(r);
+        return v == null ? 0 : Math.round(v);
+    }
+
+    /** 0 while a room is fogged, 1 once it is fully shown, eased. */
+    private float shown(Room r) {
+        return Interpolation.smooth.apply(MathUtils.clamp(reveal.containsKey(r) ? reveal.get(r) : 0f, 0f, 1f));
     }
 
     /** How far a room is off its slot along x or y, in whole pixels: pulled toward the push while the mouse is held, then shaking. */
@@ -414,40 +477,49 @@ public class ShiftDeviceView {
     }
 
     /**
-     * Every room is a light tile with a dark connector. Two things are layered on top:
-     * - Locked: a slightly darker tile with its shading flipped, and rivets in the corners.
+     * Every room is a light tile with a dark connector. Layered on top:
+     * - Locked: a slightly darker tile with its shading flipped, and brackets in the corners. The brackets show even
+     *   in the fog, so the player can see which rooms are locked before visiting them.
      * - Start and end: a hub where the connector begins, a solid square for the start (where the signal comes from)
      *   and a ring with a dot for the end (where it has to arrive). The shape alone tells them apart.
+     * The mouse is shown by depth, not outlines. The tile never moves; being raised shows as the shadow under it
+     * (see drawShadow):
+     * - Hovered and movable: a 1 px shadow, with a slow brightness pulse.
+     * - Hovered and stuck (locked or boxed in): no shadow, a little dimmer, with a faint red tint.
+     * - Selected (being dragged): a taller shadow, with a lighter tile (see drawSelection for its edge).
+     * - Pushed on or refused: a red flash that fades, and the shadow drops away while the room shakes.
      */
     private void drawRoom(Room r) {
-        float rv = Interpolation.smooth.apply(MathUtils.clamp(reveal.containsKey(r) ? reveal.get(r) : 0f, 0f, 1f)); // 0 is fog, 1 is fully shown
+        float rv = shown(r); // 0 is fog, 1 is fully shown
         Room.RoomType type = r.getType();
         boolean start = type == Room.RoomType.START, end = type == Room.RoomType.END, locked = isLocked(r);
-        float x = roomX(r), y = roomY(r), s = slotSize(), b = px(1);
-        int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);
+        float s = slotSize(), b = px(1);
+        int slotPx = Math.round(s * Config.PIXELS_PER_UNIT), lp = liftPx(r);
+        float x = roomX(r), y = roomY(r);
 
-        boolean hovered = r.getGridX() == cursorX && r.getGridY() == cursorY;
-        // the tile fades from fog to a shown room; locked rooms are a slightly darker tile, and the hovered room is darker still by the same amount
-        Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (locked ? 1f - 0.12f * rv : 1f) * (hovered ? 0.82f : 1f));
+        boolean selected = r == rooms.getDragged();
+        boolean hovered = !selected && rooms.getDragged() == null && r.getGridX() == cursorX && r.getGridY() == cursorY;
+        boolean movable = hovered && canSlide(r);
+        float mouse = selected ? SELECT_TILE
+            : movable ? 1f + HOVER_PULSE * (0.5f + 0.5f * MathUtils.sin(clock * 3f))
+            : hovered ? 0.92f : 1f;
+        float flash = r == pullRoom ? Math.min(1f, pullShown) * 0.5f : isShaking(r) ? (1f - shakeT) * 0.5f : 0f;
+        float red = Math.max(flash, hovered && !movable ? 0.2f : 0f);
+        // the tile fades from fog to a shown room; locked rooms are a slightly darker tile; the mouse state brightens or dims it
+        Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (locked ? 1f - 0.12f * rv : 1f) * mouse);
+        if (red > 0f) base.lerp(INVALID_MARK, red);
         shapes.setColor(base);
         shapes.rect(x, y, s, s);
-        if (rv <= 0.001f) return; // still fog: a plain tile, with nothing on it
+
+        if (locked) drawBrackets(x, y, s, slotPx, base); // before the fog check, so a locked room is marked even if it hasn't been visited
+
+        if (rv <= 0.001f) return; // still fog: a plain tile (plus its brackets if locked), with nothing else on it
         // raised rooms are light on top and dark on the bottom; unmovable rooms are the other way round
         float top = MathUtils.lerp(1f, locked ? 0.78f : 1.18f, rv), bottom = MathUtils.lerp(1f, locked ? 1.18f : 0.78f, rv);
         shapes.setColor(tone(edge, base, top));
         shapes.rect(x, y + s - b, s, b);
         shapes.setColor(tone(edge, base, bottom));
         shapes.rect(x, y, s, b);
-
-        if (locked) { // rivets in the corners, 1 px on small cells so they never crowd the connector
-            boolean big = slotPx >= 20;
-            float in = px(big ? 3 : 2), rvt = px(big ? 2 : 1);
-            shapes.setColor(mix.set(base).lerp(tone(edge, base, 0.65f), rv));
-            shapes.rect(x + in, y + in, rvt, rvt);
-            shapes.rect(x + s - in - rvt, y + in, rvt, rvt);
-            shapes.rect(x + in, y + s - in - rvt, rvt, rvt);
-            shapes.rect(x + s - in - rvt, y + s - in - rvt, rvt, rvt);
-        }
 
         int barPx = matchParity(slotPx, Math.max(1, slotPx / 6));
         int nodePx = nodePx(slotPx, barPx);
@@ -485,6 +557,29 @@ public class ShiftDeviceView {
             else node.lerp(endC, endGlow);
             hub(x, y, slotPx, nodePx, barPx, end, base, node);
         }
+    }
+
+    /**
+     * Corner brackets marking a locked room: a small L in each corner, so they never touch the centre hub or the
+     * connectors, which leave from the middle of each side. The colour is the tile's own, darkened, so it fades in
+     * step with the fog. The arm grows with the cell and is never shorter than 2 px.
+     */
+    private void drawBrackets(float x, float y, float s, int slotPx, Color base) {
+        int in = 1, t = slotPx >= 20 ? 2 : 1;
+        int arm = Math.max(2, slotPx / 5);
+        float pin = px(in), pt = px(t), pa = px(arm);
+        float left = x + pin, right = x + s - pin - pt, bottom = y + pin, top = y + s - pin - pt;
+        shapes.setColor(tone(edge, base, BRACKET_SHADE));
+        // horizontal arms
+        shapes.rect(left, bottom, pa, pt);
+        shapes.rect(x + s - pin - pa, bottom, pa, pt);
+        shapes.rect(left, top, pa, pt);
+        shapes.rect(x + s - pin - pa, top, pa, pt);
+        // vertical arms (the corner pixel is already covered above)
+        shapes.rect(left, bottom + pt, pt, pa - pt);
+        shapes.rect(right, bottom + pt, pt, pa - pt);
+        shapes.rect(left, y + s - pin - pa, pt, pa - pt);
+        shapes.rect(right, y + s - pin - pa, pt, pa - pt);
     }
 
     /** The size of the square at the middle of a start or end room, on whole pixels so it sits centered. */
@@ -532,12 +627,7 @@ public class ShiftDeviceView {
 
     /** An outline inside the square at grid position (gx, gy) */
     private void frame(float gx, float gy) {
-        frameAt(slotX(gy), slotY(gx));
-    }
-
-    /** The same outline at an exact position, so it can follow a room that is moving */
-    private void frameAt(float x, float y) {
-        float s = slotSize(), t = px(outlinePx());
+        float x = slotX(gy), y = slotY(gx), s = slotSize(), t = px(outlinePx());
         shapes.rect(x, y, s, t);
         shapes.rect(x, y + s - t, s, t);
         shapes.rect(x, y + t, t, s - 2 * t);

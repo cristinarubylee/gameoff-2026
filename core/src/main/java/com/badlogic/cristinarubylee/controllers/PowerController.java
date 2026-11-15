@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.models.props.Lectern;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ObjectFloatMap;
@@ -12,7 +13,7 @@ import java.util.Arrays;
 
 public class PowerController {
     public static final int[] DX = {-1, 0, 1, 0}, DY = {0, 1, 0, -1}; // N, E, S, W as steps in grid x and y
-    public static final float BLUE_SECONDS = 3.4f;
+    public static final float BLUE_SECONDS = 2.7f;
 
     private static final float FRONT_SPEED = 0.38f, FLOW_SPEED = 0.15f; // grid units per second
     private static final float HUB_RAMP = 0.2f; // grid units the front runs past a hub while the disc on it comes up
@@ -179,16 +180,18 @@ public class PowerController {
     }
 
     /**
-     * The runes. The start lectern's are blue while its tablet is on it, turn white when it is taken, and go dark at the end. The end lectern's are
-     * a plain dark until the power arrives, then take a purple tint and swell to magenta in turn, top row first; once its tablet is placed they fade out and the blue climbs up from the bottom.
+     * The start lectern's runes are blue while its tablet is on it, turn white when it is taken, and go dark at the end.
+     * The end lectern's are a plain dark until the power arrives, then take a purple tint and swell to magenta in turn, top row first; once its tablet is placed they fade out and the blue climbs up from the bottom.
      */
     private void runes() {
-        float climb = MathUtils.clamp((blue - 0.6f) / 0.4f, 0f, 1f) * 1.05f, live = purple * (1f - smooth(blue / 0.6f)), cycle = (time / 2.2f) % 1f;
-        float spent = used ? 1f - glow.get(startRoom, 0f) : 0f; // the start runes go dark as the glow fades out at the end
+        float k = MathUtils.clamp(blue / 0.6f, 0f, 1f);
+        float climb = MathUtils.clamp((blue - 0.6f) / 0.4f, 0f, 1f) * 1.05f, live = purple * (1f - Interpolation.smooth2.apply(k)), cycle = (time / 2.2f) % 1f;
+        float spent = used ? 1f - glow.get(startRoom, 0f) : 0f;
         for (int i = 0; i < Lectern.RUNES; i++) {
-            float t = i / (Lectern.RUNES - 1f); // 0 at the top row, 1 at the bottom
+            float t = i / (Lectern.RUNES - 1f);
             float on = 0.04f + 0.42f * t, off = 0.98f - 0.12f * t;
-            float swell = (float) Math.sqrt(0.5f - 0.5f * MathUtils.cos(MathUtils.PI2 * MathUtils.clamp((cycle - on) / (off - on), 0f, 1f)));
+            float p = MathUtils.clamp((cycle - on) / (off - on), 0f, 1f);
+            float swell = Interpolation.sineOut.apply(1f - Math.abs(2f * p - 1f)); // up to the middle of the window and back down
             startLectern.runes[i].set(RUNE_PALE).lerp(BLUE, startBlue).lerp(RUNE_GREY, spent);
             endLectern.runes[i].set(RUNE_OFF).lerp(RUNE_DARK, live).lerp(MAGENTA, live * swell); // no tint until the power has arrived
             if (1f - t < climb) endLectern.runes[i].set(BLUE);

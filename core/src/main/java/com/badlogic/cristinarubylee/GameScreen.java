@@ -178,7 +178,7 @@ public class GameScreen implements Screen {
         HashMap<String, Spritesheet> playerSpritesheets = new HashMap<>();
         playerSpritesheets.put("walking", new Spritesheet(load("player/walk.png"), 5, 4, 0.15f));
         playerSpritesheets.put("idle", new Spritesheet(load("player/idle.png"), 5, 4, 0.3f));
-        playerSpritesheets.put("interact", new Spritesheet(load("player/interact.png"), 5, 4, 0.3f));
+        playerSpritesheets.put("interact", new Spritesheet(load("player/interact.png"), 5, 4, 0.25f));
         return playerSpritesheets;
     }
 

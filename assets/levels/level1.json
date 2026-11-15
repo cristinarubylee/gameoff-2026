@@ -1,7 +1,7 @@
 {
   "size": [3, 3],
   "rooms": [
-    { "at": [0, 1], "connectors": "es", "wallX": "none", "wallY": "none" },
+    { "at": [0, 1], "type": "unmovable", "connectors": "es", "wallX": "none", "wallY": "none" },
     { "at": [0, 2], "connectors": "ns", "wallX": "gate", "wallY": "none" },
     { "at": [1, 0], "type": "end", "connectors": "n", "wallX": "gate", "wallY": "none" },
     { "at": [1, 1], "type": "start", "connectors": "n", "wallX": "gate", "wallY": "none" },

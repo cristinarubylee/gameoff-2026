@@ -8,7 +8,7 @@ public class TiltShiftFilter {
     /** Half the height of the fully sharp band, as a fraction of the screen height (0 - 0.5). */
     public float focusHalfHeight = 0.08f;
     /** How far (as a fraction of screen height) it takes to go from sharp to full blur. */
-    public float falloff = 0.4f;
+    public float falloff = 0.3f;
     /** Blur radius at full blur, in buffer texels (sprite pixels). */
     public float maxRadius = 5f;
 

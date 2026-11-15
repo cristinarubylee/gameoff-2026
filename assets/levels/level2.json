@@ -1,5 +1,5 @@
 {
-  "size": [2, 3],
+  "size": [5, 5],
   "rooms": [
     { "at": [0, 0], "type": "start", "connectors": "e" },
     { "at": [0, 1], "connectors": "ew", "wallY": "gate" },
