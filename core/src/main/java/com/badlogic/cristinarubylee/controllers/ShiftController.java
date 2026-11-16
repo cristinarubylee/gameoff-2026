@@ -14,7 +14,7 @@ import com.badlogic.gdx.math.Vector2;
  *
  * Keyboard (WASD, the arrows and E belong to the player, so the panel uses I J K L):
  * I J K L
- * Space/Enter
+ * Space
  * Pressing the opposite direction goes back to the middle, so Space then cancels instead of moving the room
  * A mouse press cancels a keyboard grab straight away
  */
@@ -23,7 +23,7 @@ public class ShiftController {
     private static final int[] DOWN = {Input.Keys.K, Input.Keys.NUMPAD_2};
     private static final int[] LEFT = {Input.Keys.J, Input.Keys.NUMPAD_4};
     private static final int[] RIGHT = {Input.Keys.L, Input.Keys.NUMPAD_6};
-    private static final int[] GRAB = {Input.Keys.SPACE, Input.Keys.ENTER};
+    private static final int[] GRAB = {Input.Keys.SPACE};
 
     private static final float REPEAT_DELAY = 0.25f; // seconds before a held cursor key starts repeating
     private static final float REPEAT_RATE = 0.08f; // seconds between repeats after that

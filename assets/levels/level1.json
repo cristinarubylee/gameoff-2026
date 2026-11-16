@@ -1,5 +1,6 @@
 {
   "size": [3, 3],
+  "tutorial": true,
   "rooms": [
     {"at":[0,0],"type":"end","wallX":"doorway","wallY":"doorway","connectors":"e"},
     {"at":[0,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},

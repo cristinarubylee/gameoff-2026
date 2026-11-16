@@ -26,6 +26,8 @@ public class RoomController {
     private Room carrier;
     private float carryOffX, carryOffY;
 
+    private int moveCount; // rooms moved so far, by mouse or keyboard
+
     public RoomController(int rows, int cols, Array<Room> initialRooms, Player player) {
         this.rows = rows;
         this.cols = cols;
@@ -158,6 +160,11 @@ public class RoomController {
         return false;
     }
 
+    /** How many times a room has been moved since this level began. */
+    public int getMoveCount() {
+        return moveCount;
+    }
+
     public boolean isBusy() {
         return dragged != null || isAnySliding();
     }
@@ -242,6 +249,7 @@ public class RoomController {
         boolean move = dragWillMove();
         dragged = null;
         if (!move) return;
+        moveCount++;
 
         int gx = room.getGridX();
         int gy = room.getGridY();

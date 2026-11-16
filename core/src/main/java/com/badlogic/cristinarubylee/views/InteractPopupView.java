@@ -8,13 +8,14 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-public class PromptView {
+/** The popup that floats over whatever the player can interact with. Drawn into the world buffer, in every level. */
+public class InteractPopupView {
     private final Viewport viewport;
     private final Texture icon;
     private Interactable shown; // last target, kept while fading out
     private float alpha;
 
-    public PromptView(Viewport viewport, Texture icon) {
+    public InteractPopupView(Viewport viewport, Texture icon) {
         this.viewport = viewport;
         this.icon = icon;
     }

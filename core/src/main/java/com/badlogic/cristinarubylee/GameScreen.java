@@ -51,6 +51,7 @@ public class GameScreen implements Screen {
     private static final int PAD = 1;
     private final int baseW, baseH; // narrowest visible area (MIN_ASPECT) and its height, in pixels
     private FrameBuffer worldFbo;
+    private FrameBuffer overlayFbo; // the popups: not blurred, but shifted with the world so they stay glued to it
     private FrameBuffer uiFbo;
     private int fboW, fboH; // current buffer size in pixels, including PAD on every side
     private int screenW, screenH; // window size in pixels
@@ -80,7 +81,8 @@ public class GameScreen implements Screen {
     private final ShiftDeviceView shiftDeviceView;
     private final DebugView debugView;
     private final EndingView endingView;
-    private final PromptView promptView;
+    private final InteractPopupView interactPopupView;
+    private final TutorialView tutorialView; // null except in the first level, which is the tutorial
 
     // Controllers
     private final RoomController roomController;
@@ -165,7 +167,9 @@ public class GameScreen implements Screen {
         levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
 
-        promptView = new PromptView(viewport, load("ui/interact_popup.png"));
+        interactPopupView = new InteractPopupView(viewport, load("ui/interact_popup.png"));
+        tutorialView = levelIndex != 0 ? null : new TutorialView(viewport, player, roomController, shiftDeviceView,
+            loadOptional("ui/open_device_popup.png"), loadOptional("ui/move_room_popup.png"), loadOptional("ui/close_device_popup.png"));
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
     }
@@ -175,6 +179,15 @@ public class GameScreen implements Screen {
         Texture t = new Texture(path);
         textures.add(t);
         return t;
+    }
+
+    /** Like load, but returns null (and logs) if the file isn't there yet, so a missing hint image doesn't crash the level. */
+    private Texture loadOptional(String path) {
+        if (!Gdx.files.internal(path).exists()) {
+            Gdx.app.log("GameScreen", "missing optional texture " + path);
+            return null;
+        }
+        return load(path);
     }
 
     private HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
@@ -194,6 +207,7 @@ public class GameScreen implements Screen {
     private void rebuildBuffers(int w, int h) {
         if (worldFbo != null && w == fboW && h == fboH) return;
         if (worldFbo != null) worldFbo.dispose();
+        if (overlayFbo != null) overlayFbo.dispose();
         if (uiFbo != null) uiFbo.dispose();
 
         fboW = w;
@@ -202,6 +216,9 @@ public class GameScreen implements Screen {
         worldFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
         // Linear: the tilt-shift blur needs it. The shader picks UVs itself (sharp bilinear) to keep the sharp band crisp.
         worldFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+
+        overlayFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
+        overlayFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear); // like the UI buffer
 
         uiFbo = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, false);
         // Linear too: PixelUpscaleFilter picks the exact pixel itself, same as the tilt-shift does for the world
@@ -248,6 +265,7 @@ public class GameScreen implements Screen {
         }
 
         shiftController.update();
+        if (tutorialView != null) tutorialView.update(deviceUnlocked && levelTransitionController.isDeviceEnabled());
 
         boolean playing = levelTransitionController.isPlaying();
         boolean canWalk = playing && !roomController.isBusy();
@@ -342,18 +360,26 @@ public class GameScreen implements Screen {
         Gdx.gl.glViewport(0, 0, fboW, fboH);
         ScreenUtils.clear(BACKGROUND.r, BACKGROUND.g, BACKGROUND.b, 1f); // keep alpha at 1
         worldView.render(batch, roomController.getRooms(), player);
-        promptView.render(batch, interactionController.getPrompted(), delta);
         debugView.render(roomController.getRooms(), player);
         worldFbo.end();
 
-        // 2) Shift device into its own buffer, on a transparent background.
+        // 2) The popups into their own buffer, on a transparent background: they skip the tilt-shift blur, but are placed
+        // with the world camera and shifted by the same sub-pixel offset as the world when blitted, so they don't wobble.
+        overlayFbo.begin();
+        ScreenUtils.clear(0, 0, 0, 0);
+        Gdx.gl.glViewport(0, 0, fboW, fboH);
+        interactPopupView.render(batch, interactionController.getPrompted(), delta);
+        if (tutorialView != null) tutorialView.render(batch, delta);
+        overlayFbo.end();
+
+        // 3) Shift device into its own buffer, on a transparent background.
         uiFbo.begin();
         ScreenUtils.clear(0, 0, 0, 0);
         shiftDeviceView.render(player);
         endingView.render(batch, fboW, fboH, levelTransitionController.getTextAlpha());
         uiFbo.end();
 
-        // 3) Blit to the window, stretched by `scale`. Only the visible part is drawn: the padding around the buffer
+        // 4) Blit to the window, stretched by `scale`. Only the visible part is drawn: the padding around the buffer
         // and anything outside the bars is cut off by the scissor box.
         int backW = Gdx.graphics.getBackBufferWidth();
         int backH = Gdx.graphics.getBackBufferHeight();
@@ -381,10 +407,14 @@ public class GameScreen implements Screen {
             false, true);
         batch.end();
 
-        // UI on top, with the same sharp-bilinear scaling.
+        // Popups, then the UI, on top, with the same sharp-bilinear scaling. The popups move with the world; the UI stays put.
         batch.setShader(pixelUpscale.getShader());
         batch.begin();
         pixelUpscale.setUniforms(fboW, fboH, scale);
+        batch.draw(overlayFbo.getColorBufferTexture(),
+            blitX + offX, blitY + offY, blitW, blitH,
+            0, 0, fboW, fboH,
+            false, true);
         batch.draw(uiFbo.getColorBufferTexture(),
             blitX, blitY, blitW, blitH,
             0, 0, fboW, fboH,
@@ -483,6 +513,7 @@ public class GameScreen implements Screen {
     public void dispose() {
         // Destroy screen's assets here.
         worldFbo.dispose();
+        overlayFbo.dispose();
         uiFbo.dispose();
         tiltShift.dispose();
         pixelUpscale.dispose();

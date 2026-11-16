@@ -60,6 +60,10 @@ public class Room {
     private static final float stepY = STEP_Y_PX / Config.PIXELS_PER_UNIT;
 
     private static final float SLIDE_SECONDS = 0.3f;
+    // A sliding room only stops on positions that are a whole number of sprite pixels apart: 1/53 of a cell moves it 2
+    // pixels along x and 1 along y (STEP_X_PX is twice STEP_Y_PX). Everything in the room and everything it carries
+    // then moves by the same whole pixels, so none of it rounds differently from the rest and shakes.
+    private static final int SLIDE_STEPS = (int) STEP_Y_PX;
     private boolean sliding = false;
     private final Array<Interactable> props = new Array<>();
     private float liftX, liftY; // extra draw offset in world units, used by the ending to raise the room
@@ -71,6 +75,7 @@ public class Room {
     // The surface is at the top of the image, so its center is SURFACE_H_PX / 2 below the top
     private float floorPxY() { return -STEP_Y_PX * (visX + visY) - (floorTexture.getHeight() - SURFACE_H_PX / 2f); }
     private static float snapPx(float px) { return Math.round(px) / Config.PIXELS_PER_UNIT; }
+    private static float onPixelGrid(float g) { return Math.round(g * SLIDE_STEPS) / (float) SLIDE_STEPS; }
 
     private final Drawable walls = new Drawable() {
         @Override
@@ -187,8 +192,8 @@ public class Room {
         if (!sliding) return;
         slideProgress = Math.min(1f, slideProgress + delta / SLIDE_SECONDS);
         float t = Interpolation.sine.apply(slideProgress);
-        visX = fromX + (gridX - fromX) * t;
-        visY = fromY + (gridY - fromY) * t;
+        visX = onPixelGrid(fromX + (gridX - fromX) * t);
+        visY = onPixelGrid(fromY + (gridY - fromY) * t);
         if (slideProgress >= 1f) {
             sliding = false;
             visX = gridX;
