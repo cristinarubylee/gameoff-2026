@@ -18,6 +18,7 @@ public abstract class Interactable implements Drawable, Collidable {
     private final float halfW, halfH;
     // Pixels to draw the sprite lower than its foot point, for art with empty rows under its base. Set by the subclass.
     private final int spriteOffsetPx;
+    private final float height;
     private boolean solid = true;
 
     protected Interactable(int localX, int localY, Texture tex) {
@@ -40,6 +41,7 @@ public abstract class Interactable implements Drawable, Collidable {
         this.halfW = width / Room.TILES / 2f;
         this.halfH = height / Room.TILES / 2f;
         this.spriteOffsetPx = spriteOffsetPx;
+        this.height = (tex.getHeight() / 2f) / Config.PIXELS_PER_UNIT;
     }
 
     /** Called by Room.add. Nothing else should need it. */
@@ -92,6 +94,15 @@ public abstract class Interactable implements Drawable, Collidable {
     public float getDepth() {
         return room.getGridX() + room.getGridY() + 0.5f
             + 0.2f * (Room.tileOffset(localX) + Room.tileOffset(localY));
+    }
+
+    /** Height in world units */
+    public float getHeight() {
+        return height;
+    }
+
+    public float getOffset() {
+        return spriteOffsetPx / Config.PIXELS_PER_UNIT;
     }
 
     public abstract String getPrompt();

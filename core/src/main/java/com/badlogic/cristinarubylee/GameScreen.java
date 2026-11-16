@@ -80,6 +80,7 @@ public class GameScreen implements Screen {
     private final ShiftDeviceView shiftDeviceView;
     private final DebugView debugView;
     private final EndingView endingView;
+    private final PromptView promptView;
 
     // Controllers
     private final RoomController roomController;
@@ -87,7 +88,7 @@ public class GameScreen implements Screen {
     private final PlayerController playerController;
     private final ShiftController shiftController;
     private final InteractionController interactionController;
-    private final LevelTransitionController ending;
+    private final LevelTransitionController levelTransitionController;
     private final PowerController powerController;
     private Lectern startLectern, endLectern;
 
@@ -161,8 +162,10 @@ public class GameScreen implements Screen {
         black = new Texture(pixel);
         textures.add(black);
         pixel.dispose();
-        ending = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
+        levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
+
+        promptView = new PromptView(viewport, load("ui/interact_popup.png"));
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
     }
@@ -211,7 +214,7 @@ public class GameScreen implements Screen {
         viewport.setWorldSize(worldW, worldH);
         viewport.update(w, h, true);
         shiftDeviceView.resize(worldW, worldH, w, h);
-        ending.setViewHeight(worldH);
+        levelTransitionController.setViewHeight(worldH);
     }
 
     @Override
@@ -224,7 +227,7 @@ public class GameScreen implements Screen {
         // Draw your screen here. "delta" is the time since last render in seconds.
         boolean deviceUnlocked = isDeviceUnlocked();
         if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
-        if (deviceUnlocked && ending.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
+        if (deviceUnlocked && levelTransitionController.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
         }
 
@@ -246,7 +249,7 @@ public class GameScreen implements Screen {
 
         shiftController.update();
 
-        boolean playing = ending.isPlaying();
+        boolean playing = levelTransitionController.isPlaying();
         boolean canWalk = playing && !roomController.isBusy();
         playerController.update(delta, canWalk);
 
@@ -254,9 +257,9 @@ public class GameScreen implements Screen {
 
         roomController.update(delta);
         powerController.update(delta);
-        if (ending.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
+        if (levelTransitionController.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
         shiftDeviceView.update(delta);
-        ending.update(delta);
+        levelTransitionController.update(delta);
 
         // The player is lifted with the room it stands in
         Room here = roomController.getPlayerRoom();
@@ -264,14 +267,14 @@ public class GameScreen implements Screen {
 
         // Shake offset for this frame. While the room rises, the ending uses the rumble for the room instead.
         float shakeX = 0f, shakeY = 0f;
-        if (!ending.isRising() && Rumble.getRumbleTimeLeft() > 0) {
+        if (!levelTransitionController.isRising() && Rumble.getRumbleTimeLeft() > 0) {
             Rumble.tick(delta);
             shakeX = Rumble.getPos().x;
             shakeY = Rumble.getPos().y;
         }
 
         // Camera aimed towards rooms with slight player pull
-        if (!ending.isCameraFrozen()) { // once frozen, the camera stays where it is
+        if (!levelTransitionController.isCameraFrozen()) { // once frozen, the camera stays where it is
             Room r = roomController.getPlayerRoom();
             float roomX = r != null ? Room.worldX(r.getGridX(), r.getGridY()) : 0f;
             float roomY = r != null ? Room.worldY(r.getGridX(), r.getGridY()) : 0f;
@@ -339,6 +342,7 @@ public class GameScreen implements Screen {
         Gdx.gl.glViewport(0, 0, fboW, fboH);
         ScreenUtils.clear(BACKGROUND.r, BACKGROUND.g, BACKGROUND.b, 1f); // keep alpha at 1
         worldView.render(batch, roomController.getRooms(), player);
+        promptView.render(batch, interactionController.getPrompted(), delta);
         debugView.render(roomController.getRooms(), player);
         worldFbo.end();
 
@@ -346,7 +350,7 @@ public class GameScreen implements Screen {
         uiFbo.begin();
         ScreenUtils.clear(0, 0, 0, 0);
         shiftDeviceView.render(player);
-        endingView.render(batch, fboW, fboH, ending.getTextAlpha());
+        endingView.render(batch, fboW, fboH, levelTransitionController.getTextAlpha());
         uiFbo.end();
 
         // 3) Blit to the window, stretched by `scale`. Only the visible part is drawn: the padding around the buffer
@@ -390,7 +394,7 @@ public class GameScreen implements Screen {
         batch.setShader(null); // the world and UI passes next frame draw with the default shader
 
         // Fade in from black at the start of a level
-        float fade = ending.getFadeAlpha();
+        float fade = levelTransitionController.getFadeAlpha();
         if (fade > 0f) {
             batch.begin();
             batch.setColor(0f, 0f, 0f, fade);
@@ -407,7 +411,7 @@ public class GameScreen implements Screen {
 
     /** Called by a lectern. Goes through here because the lecterns are made before the ending exists. */
     private void beginEnding() {
-        ending.begin();
+        levelTransitionController.begin();
     }
 
     private void cameraShake() {

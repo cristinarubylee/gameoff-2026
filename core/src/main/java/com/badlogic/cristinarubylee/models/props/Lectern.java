@@ -76,6 +76,15 @@ public class Lectern extends Interactable {
         this.currentState = currentState;
     }
 
+    @Override
+    public float getHeight() {
+        if (currentState == LecternState.HOLDING) {
+            return (lecternHeight + TABLET_FLOAT_PX + TABLET_BOB_PX) / Config.PIXELS_PER_UNIT;
+        } else {
+            return lecternHeight / Config.PIXELS_PER_UNIT;
+        }
+    }
+
     public void placeTablet() {
         tabletPlaced = true;
         placedTime = 0f;

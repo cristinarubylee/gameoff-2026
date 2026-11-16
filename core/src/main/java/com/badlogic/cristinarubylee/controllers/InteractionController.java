@@ -5,6 +5,7 @@ import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
 
 public class InteractionController {
@@ -17,6 +18,11 @@ public class InteractionController {
     public InteractionController(RoomController rooms, Player player){
         this.rooms = rooms;
         this.player = player;
+    }
+
+    public Interactable getPrompted() {
+        if (focused == null || !focused.canInteract() || player.isInteracting()) return null;
+        return focused;
     }
 
     public void update(boolean canAct) {
