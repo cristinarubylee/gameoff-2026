@@ -1,6 +1,11 @@
 {
   "size": [3, 3],
   "rooms": [
-    { "at": [0, 1], "type": "unmovable", "connectors": "es", "wallX": "none", "wallY": "none" },
+    {"at":[0,0],"type":"end","wallX":"doorway","wallY":"doorway","connectors":"e"},
+    {"at":[0,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},
+    {"at":[1,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},
+    {"at":[1,2],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ns"},
+    {"at":[2,1],"type":"start","wallX":"gate","wallY":"none","connectors":"n"},
+    {"at":[2,2],"type":"default","wallX":"doorway","wallY":"none","connectors":""}
   ]
 }
