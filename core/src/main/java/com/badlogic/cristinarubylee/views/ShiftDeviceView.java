@@ -17,10 +17,9 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Draws the shift device. It is rendered into the same off-screen pixel buffer as the world,
@@ -39,7 +38,6 @@ public class ShiftDeviceView {
     private static final Color BACKING = new Color(0.25f, 0.28f, 0.225f, 1f); // dark green behind the grid, close to the panel's shaded bottom edge
     private static final Color VOID = new Color(0.29f, 0.33f, 0.26f, 1f); // empty cells, slightly lighter than the backing
     private static final Color ROOM = new Color(0.66f, 0.72f, 0.53f, 1f); // a shown room: darker than the power's colour, so the power stands out on it
-    private static final Color PASSAGE = new Color(0.76f, 0.82f, 0.62f, 1f); // a doorway's fill in the fog: pale enough to stand out from the dark seam (over 3:1) before the room is visited
     private static final Color POWER = new Color(1f, 0.96f, 0.60f, 1f);
     private static final Color FOG = new Color(0.47f, 0.54f, 0.52f, 1f); // a room the player hasn't been in: it is there, but nothing about it shows
     private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f); // the one accent colour: the frame on a slot a room will move into
@@ -53,6 +51,9 @@ public class ShiftDeviceView {
     private static final float SELECT_TILE = 1.12f; // the selected room's tile is lightened by this much
     private static final float BRACKET_SHADE = 0.7f; // how much darker than its tile the locked-room brackets are
     private static final float REVEAL_SECONDS = 0.8f; // a room fades from fog to shown over this long
+    private static final float SLIDE_SECONDS = 0.18f; // a room slides to its new cell over this long
+    private static final float SHAKE_SECONDS = 0.42f; // a refused push shakes for this long
+    private static final float NUDGE_PX = 3f; // how far a pushed room gives, and how far a refused one shakes
 
     private final OrthographicCamera camera = new OrthographicCamera();
     private final Viewport viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
@@ -75,28 +76,85 @@ public class ShiftDeviceView {
     // cursor moves to another cell (mouse or keyboard) or a drag starts; then hovering is armed.
     private boolean armed = true;
     private int openX = -1, openY = -1;
+
     // A room being pushed on: while the mouse is held it is pulled a few pixels toward the push (setPull), and once
     // let go it shakes along that direction (shakeAt). Both flash the room red and shrink it back out.
-    private Room pullRoom;
-    private int pullUX, pullUY; // direction of the push on screen (right and up are positive)
-    private float pullAmount, pullShown; // 0 to 1 as asked for, and the eased value actually drawn
-    private Room shakeRoom;
-    private float shakeT = 1f; // 0 to 1, 1 means done
-    private int shakeUX = 1, shakeUY = 0; // direction of the shake on screen (right and up are positive)
+    private final Pull pull = new Pull();
+    private final Shake shake = new Shake();
 
-    // Where each room is drawn. The room's grid position changes in one step; this slides it there over 0.18 seconds.
-    private static class Slide {
-        float fromRow, fromCol, toRow, toCol, t = 1f, row, col; // t is progress 0 to 1; row and col are where it is drawn now
-        Slide(float row, float col) { fromRow = toRow = this.row = row; fromCol = toCol = this.col = col; }
+    /** How a held push moves a room: it is pulled a few pixels toward the push, and flashes red while it is. */
+    private static class Pull {
+        Room room;
+        int ux, uy; // direction of the push on screen (right and up are positive)
+        float amount, shown; // 0 to 1 as asked for, and the eased value actually drawn
+
+        boolean on(Room r) { return r == room; }
+        void update(float dt) { shown += (amount - shown) * Math.min(1f, dt * 25f); } // eased, so a jittery mouse doesn't make the room flicker
+        void clear() { room = null; shown = 0f; }
+        float flash(Room r) { return on(r) ? Math.min(1f, shown) * 0.5f : 0f; }
+        float offset(Room r, boolean horizontal) { return on(r) ? (horizontal ? ux : uy) * Math.min(1f, shown) * NUDGE_PX : 0f; }
     }
-    private final Map<Room, Slide> slides = new IdentityHashMap<>();
-    private final Map<Room, Float> reveal = new IdentityHashMap<>(); // 0 fogged to 1 shown, for every room
-    private final Map<Room, Float> inset = new IdentityHashMap<>(); // how many pixels each room is shrunk in on every side, eased; only the selected room shrinks
+
+    /** How a refused push moves a room once let go: it shakes along the push and its red flash fades. */
+    private static class Shake {
+        Room room;
+        float t = 1f; // 0 to 1, 1 means done
+        int ux = 1, uy = 0; // direction of the shake on screen (right and up are positive)
+
+        boolean on(Room r) { return r == room && t < 1f; }
+        void update(float dt) { t = Math.min(1f, t + dt / SHAKE_SECONDS); }
+        float flash(Room r) { return on(r) ? (1f - t) * 0.5f : 0f; }
+        /** Starts at 0, swings toward the attempted move first, then back and forth, fading out linearly (3 swings). */
+        float offset(Room r, boolean horizontal) {
+            return on(r) ? MathUtils.sin(t * MathUtils.PI2 * 3f) * NUDGE_PX * (1f - t) * (horizontal ? ux : uy) : 0f;
+        }
+    }
+
+    /** Everything the view remembers about one room between frames. */
+    private static class RoomVisual {
+        // Where the room is drawn. Its grid position changes in one step; this slides it there over SLIDE_SECONDS.
+        float fromRow, fromCol, toRow, toCol, t = 1f, row, col; // t is progress 0 to 1; row and col are where it is drawn now
+        float reveal; // 0 fogged to 1 shown
+        float inset; // how many pixels the room is shrunk in on every side, eased; only the selected room shrinks
+        boolean seen; // the player has been in it; only seen rooms show their connectors and markers
+
+        RoomVisual(Room r) { fromRow = toRow = row = r.getGridX(); fromCol = toCol = col = r.getGridY(); }
+
+        /** Moves the drawn position toward the room's grid cell: it starts from wherever it is drawn now and eases out. */
+        void slide(Room r, float dt) {
+            if (toRow != r.getGridX() || toCol != r.getGridY()) { // it was moved
+                fromRow = row;
+                fromCol = col;
+                toRow = r.getGridX();
+                toCol = r.getGridY();
+                t = 0f;
+            }
+            if (t < 1f) {
+                t = Math.min(1f, t + dt / SLIDE_SECONDS);
+                float k = Interpolation.pow2Out.apply(t);
+                row = fromRow + (toRow - fromRow) * k;
+                col = fromCol + (toCol - fromCol) * k;
+            }
+        }
+    }
+    private final Map<Room, RoomVisual> visuals = new IdentityHashMap<>();
     private boolean started;
-    private final Set<Room> seen = Collections.newSetFromMap(new IdentityHashMap<>()); // the rooms the player has been in; only these show their connectors and markers
+
+    /** Where and how one room's entrances are being drawn. One instance is reused, so nothing is allocated per frame. */
+    private static class Seam {
+        float x, y, s; // the room's tile
+        int slotPx, reach; // the tile's size in pixels, and how many pixels an opening spans, from this tile's edge out to the neighbour's
+        float vis, rv; // how strongly the doorways show (1 even in fog), and how much of the room is shown (0 in fog)
+        Color base; // the tile's colour
+        boolean live; // false for the drag ghost, whose cables aren't carrying power
+        boolean horizontal; // the edge being drawn: the top (true) or the left (false)
+    }
+    private final Seam seam = new Seam();
 
     // Recomputed every update so drawing and hit-testing use the same layout
     private float panelX, panelY, frameX, frameY, frameW, frameH, cell, mapX, mapTop;
+    // Seams and outlines thin out on small cells so the rooms keep as much room as possible
+    private int cellPx, linePx, outlinePx;
 
     public ShiftDeviceView(RoomController rooms, PowerController power) {
         this.rooms = rooms;
@@ -135,17 +193,14 @@ public class ShiftDeviceView {
     /** Pulls the room at (gx, gy) a few pixels toward (dx, dy), with a red flash, until clearPull(). amount is 0 to 1. */
     public void setPull(int gx, int gy, int dx, int dy, float amount) {
         Room r = roomAt(gx, gy);
-        if (r != pullRoom) pullShown = 0f;
-        pullRoom = r;
-        pullUX = dy; // grid rows run down the screen, so rows flip sign
-        pullUY = -dx;
-        pullAmount = amount;
+        if (r != pull.room) pull.shown = 0f;
+        pull.room = r;
+        pull.ux = dy; // grid rows run down the screen, so rows flip sign
+        pull.uy = -dx;
+        pull.amount = amount;
     }
 
-    public void clearPull() {
-        pullRoom = null;
-        pullShown = 0f;
-    }
+    public void clearPull() { pull.clear(); }
 
     /**
      * Shakes the room at (gx, gy) back and forth along the move it attempted, (dx, dy) in grid steps.
@@ -154,11 +209,11 @@ public class ShiftDeviceView {
     public boolean shakeAt(int gx, int gy, int dx, int dy) {
         Room r = roomAt(gx, gy);
         if (r == null) return false;
-        shakeRoom = r;
-        shakeT = 0f;
-        shakeUX = Integer.signum(dy);
-        shakeUY = -Integer.signum(dx);
-        if (shakeUX == 0 && shakeUY == 0) shakeUX = 1;
+        shake.room = r;
+        shake.t = 0f;
+        shake.ux = Integer.signum(dy);
+        shake.uy = -Integer.signum(dx);
+        if (shake.ux == 0 && shake.uy == 0) shake.ux = 1;
         return true;
     }
 
@@ -187,63 +242,54 @@ public class ShiftDeviceView {
     public void update(float dt) {
         clock += dt;
         if (rooms.getDragged() != null) armed = true; // grabbing a room is input too
-        Room here = rooms.getPlayerRoom();
-        if (here != null) seen.add(here); // a room is revealed the first time the player stands in it
         Array<Room> all = rooms.getRooms();
-        if (power.getEndPurple() > 0f) for (int i = 0; i < all.size; i++) if (all.get(i).getType() == Room.RoomType.END) seen.add(all.get(i)); // the end shows once the power has arrived
-        for (int i = 0; i < all.size; i++) { // each room fades from fog to shown (except the rooms already seen when the level starts) and shrinks in or out
+        if (visuals.size() > all.size) forgetRemovedRooms(all);
+        Room here = rooms.getPlayerRoom();
+        if (here != null) visual(here).seen = true; // a room is revealed the first time the player stands in it
+        if (power.getEndPurple() > 0f) for (int i = 0; i < all.size; i++) if (all.get(i).getType() == Room.RoomType.END) visual(all.get(i)).seen = true; // the end shows once the power has arrived
+        for (int i = 0; i < all.size; i++) { // each room fades from fog to shown (except the rooms already seen when the level starts), shrinks in or out, and slides
             Room r = all.get(i);
-            float goal = seen.contains(r) ? 1f : 0f, v = get(reveal, r), in = get(inset, r);
-            reveal.put(r, !started ? goal : v + MathUtils.clamp(goal - v, -dt / REVEAL_SECONDS, dt / REVEAL_SECONDS));
-            inset.put(r, in + (insetTarget(r) - in) * Math.min(1f, dt * 22f));
+            RoomVisual v = visual(r);
+            float goal = v.seen ? 1f : 0f;
+            v.reveal = !started ? goal : v.reveal + MathUtils.clamp(goal - v.reveal, -dt / REVEAL_SECONDS, dt / REVEAL_SECONDS);
+            v.inset += (insetTarget(r) - v.inset) * Math.min(1f, dt * 22f);
+            v.slide(r, dt);
         }
         started = true;
         // Constant linear step: openAmount is the "time" fed to the easing in layout()
         openAmount = MathUtils.clamp(openAmount + MathUtils.clamp((open ? 1f : 0f) - openAmount, -2f * dt, 2f * dt), 0f, 1f);
-        shakeT = Math.min(1f, shakeT + dt / 0.42f);
-        pullShown += (pullAmount - pullShown) * Math.min(1f, dt * 25f); // eased, so a jittery mouse doesn't make the room flicker
-        slideRooms(dt);
+        shake.update(dt);
+        pull.update(dt);
         layout();
     }
 
-    /** Moves each room's drawn position toward its grid cell: it starts from wherever it is drawn now and eases out. */
-    private void slideRooms(float dt) {
-        Array<Room> list = rooms.getRooms();
-        if (slides.size() > list.size) slides.clear(); // rooms were removed (a new level), so start fresh
-        for (int i = 0; i < list.size; i++) {
-            Room r = list.get(i);
-            Slide a = slides.get(r);
-            if (a == null) slides.put(r, a = new Slide(r.getGridX(), r.getGridY())); // first time seen: appear in place
-            if (a.toRow != r.getGridX() || a.toCol != r.getGridY()) { // it was moved: slide from where it is drawn now
-                a.fromRow = a.row;
-                a.fromCol = a.col;
-                a.toRow = r.getGridX();
-                a.toCol = r.getGridY();
-                a.t = 0f;
-            }
-            if (a.t < 1f) {
-                a.t = Math.min(1f, a.t + dt / 0.18f);
-                float k = Interpolation.pow2Out.apply(a.t);
-                a.row = a.fromRow + (a.toRow - a.fromRow) * k;
-                a.col = a.fromCol + (a.toCol - a.fromCol) * k;
-            }
-        }
+    /** The room's remembered state, made the first time it is asked for (a new room appears in place, fogged and unshrunk). */
+    private RoomVisual visual(Room r) {
+        RoomVisual v = visuals.get(r);
+        if (v == null) visuals.put(r, v = new RoomVisual(r));
+        return v;
     }
 
-    /** The row and column a room is drawn at, which lag behind its grid cell while it slides. */
-    private float shownRow(Room r) { Slide a = slides.get(r); return a != null ? a.row : r.getGridX(); }
-    private float shownCol(Room r) { Slide a = slides.get(r); return a != null ? a.col : r.getGridY(); }
+    /** Rooms were removed (a new level), so drop what was remembered about them. */
+    private void forgetRemovedRooms(Array<Room> keep) {
+        for (Iterator<Room> it = visuals.keySet().iterator(); it.hasNext(); ) if (!keep.contains(it.next(), true)) it.remove();
+    }
 
     /** Where a room is drawn, including its pull or shake offset. */
-    private float roomX(Room r) { return slotX(shownCol(r)) + offset(r, true); }
-    private float roomY(Room r) { return slotY(shownRow(r)) + offset(r, false); }
+    private float roomX(Room r) { return slotX(visual(r).col) + offset(r, true); }
+    private float roomY(Room r) { return slotY(visual(r).row) + offset(r, false); }
 
     private static float px(float pixels) { return pixels / Config.PIXELS_PER_UNIT; }
     private static float snap(float v) { return px(Math.round(v * Config.PIXELS_PER_UNIT)); }
-    private static float get(Map<Room, Float> m, Room r) { Float v = m.get(r); return v == null ? 0f : v; }
 
     /** Smallest size at or above want that has the same parity as total, so it centers on whole pixels. */
     private static int matchParity(int total, int want) { return (total - want) % 2 != 0 ? want + 1 : want; }
+
+    /** Thickness in pixels of the small details (outlines, brackets, gate posts) on something this many pixels across. */
+    private static int thickFor(int sizePx) { return sizePx >= 20 ? 2 : 1; }
+
+    /** Width in pixels of a connector on a tile this many pixels across, kept centered. */
+    private static int barFor(int slotPx) { return matchParity(slotPx, Math.max(1, slotPx / 6)); }
 
     /** c darkened (k below 1) or lightened (k above 1), written into out so nothing is allocated per frame. */
     private static Color tone(Color out, Color c, float k) { return out.set(c.r * k, c.g * k, c.b * k, 1f).clamp(); }
@@ -254,7 +300,10 @@ public class ShiftDeviceView {
      */
     private void layout() {
         float t = Interpolation.swingOut.apply(openAmount);
-        cell = px(cellPxFor(rooms.getRows(), rooms.getCols()));
+        cellPx = cellPxFor(rooms.getRows(), rooms.getCols());
+        linePx = cellPx >= 16 ? 2 : 1; // dark line between neighbouring tiles (keep it even)
+        outlinePx = thickFor(cellPx); // the hover ring and the will-move frame
+        cell = px(cellPx);
         frameW = cell * rooms.getCols() + 2 * BORDER_W;
         frameH = cell * rooms.getRows() + 2 * BORDER_W;
         panelX = snap((worldW - PANEL_W) / 2f);
@@ -345,7 +394,7 @@ public class ShiftDeviceView {
      */
     private void drawDragPreview() {
         Room dragged = rooms.getDragged();
-        if (dragged == null || dragged == pullRoom) return; // a pushed room is flashing and shrunk back out instead
+        if (dragged == null || pull.on(dragged)) return; // a pushed room is flashing and shrunk back out instead
         float amount = rooms.getDragAmount();
         if (amount <= 0f) return;
         float tx = dragged.getGridX() + rooms.getDragDX();
@@ -363,11 +412,11 @@ public class ShiftDeviceView {
 
         float known = shown(dragged); // 0 if the player hasn't been in this room yet
         if (sizePx >= 6) { // the entrances show even in the fog, like on the room itself
-            int reach = linePx() + (fullPx - sizePx) / 2; // the ghost is still growing, so its doorways stretch across the extra gap
+            int reach = linePx + (fullPx - sizePx) / 2; // the ghost is still growing, so its doorways stretch across the extra gap
             drawEntrances(dragged, gx0, gy0, size, sizePx, reach, will ? 1f : 0.7f, known * (will ? 1f : 0.7f), mix, false);
         }
         if (known > 0.001f && sizePx >= 6) {
-            int barPx = matchParity(sizePx, Math.max(1, sizePx / 6));
+            int barPx = barFor(sizePx);
             lit.set(mix).lerp(PANEL, known * (will ? 1f : 0.7f)); // connector and hub colour
             shapes.setColor(lit);
             connectors(dragged, gx0, gy0, size, px(barPx));
@@ -377,7 +426,7 @@ public class ShiftDeviceView {
 
         if (will) {
             shapes.setColor(tone(edge, HOVER_MARK, TARGET_SHADE)); // pale green, because the target is a dark slot
-            ring(slotX(ty), slotY(tx), slotSize(), px(outlinePx()));
+            ring(slotX(ty), slotY(tx), slotSize(), px(outlinePx));
         }
     }
 
@@ -388,7 +437,7 @@ public class ShiftDeviceView {
      * It is left out while the room is flashing from a refused push.
      */
     private void drawHover(Room r) {
-        if (r == null || r == pullRoom || isShaking(r)) return;
+        if (r == null || refused(r)) return;
         int in = insetPx(r);
         float b = px(1), s = slotSize() - 2 * px(in), x = roomX(r) + px(in), y = roomY(r) + px(in);
         if (r != rooms.getDragged()) { // the selected room gets just the white ring
@@ -396,7 +445,7 @@ public class ShiftDeviceView {
             ring(x - b, y - b, s + 2 * b, b); // outer black ring
         }
         shapes.setColor(r == rooms.getDragged() || canSlide(r) ? HOVER_RING : INVALID_MARK);
-        ring(x, y, s, px(outlinePx())); // bright inner ring
+        ring(x, y, s, px(outlinePx)); // bright inner ring
     }
 
     /** A hollow square outline of thickness t. */
@@ -407,14 +456,10 @@ public class ShiftDeviceView {
         shapes.rect(x + s - t, y + t, t, s - 2 * t);
     }
 
-    // Seams and outlines thin out on small cells so the rooms keep as much room as possible
-    private int cellPx() { return Math.round(cell * Config.PIXELS_PER_UNIT); }
-    private int linePx() { return cellPx() >= 16 ? 2 : 1; } // dark line between neighbouring tiles (keep it even)
-    private int outlinePx() { return cellPx() >= 20 ? 2 : 1; } // the hover ring and the will-move frame
     // Rounded to whole pixels, so a room sliding between cells never lands between pixels
-    private float slotX(float gy) { return mapX + px(Math.round(gy * cellPx())) + px(linePx() / 2); }
-    private float slotY(float gx) { return mapTop - px(Math.round((gx + 1) * cellPx())) + px(linePx() / 2); }
-    private float slotSize() { return cell - px(linePx()); }
+    private float slotX(float gy) { return mapX + px(Math.round(gy * cellPx)) + px(linePx / 2); }
+    private float slotY(float gx) { return mapTop - px(Math.round((gx + 1) * cellPx)) + px(linePx / 2); }
+    private float slotSize() { return cell - px(linePx); }
 
     /** Any room can be locked in place, whatever its type. This is the one place that asks the Room. */
     private boolean isLocked(Room r) { return r.getType() == Room.RoomType.UNMOVABLE; }
@@ -438,30 +483,22 @@ public class ShiftDeviceView {
         return false;
     }
 
+    /** True while a push on the room is being refused: it is held, or has been let go and is still shaking. */
+    private boolean refused(Room r) { return pull.on(r) || shake.on(r); }
+
     /** How many pixels a room wants to be shrunk in on every side: only the selected room, and not while a push on it is being refused. */
     private float insetTarget(Room r) {
-        boolean refused = r == pullRoom || isShaking(r);
-        return r == rooms.getDragged() && !refused ? (cellPx() >= 20 ? 2f : 1f) : 0f;
+        return r == rooms.getDragged() && !refused(r) ? thickFor(cellPx) : 0f;
     }
 
-    private int insetPx(Room r) { return Math.round(get(inset, r)); }
+    private int insetPx(Room r) { return Math.round(visual(r).inset); }
 
     /** 0 while a room is fogged, 1 once it is fully shown, eased. */
-    private float shown(Room r) { return Interpolation.smooth.apply(MathUtils.clamp(get(reveal, r), 0f, 1f)); }
+    private float shown(Room r) { return Interpolation.smooth.apply(MathUtils.clamp(visual(r).reveal, 0f, 1f)); }
 
     /** How far a room is off its slot along x or y, in whole pixels: pulled toward the push while the mouse is held, then shaking. */
     private float offset(Room r, boolean horizontal) {
-        float v = 0f;
-        if (r == pullRoom) v += (horizontal ? pullUX : pullUY) * Math.min(1f, pullShown) * 3f; // 3 px is how far a room gives
-        if (isShaking(r)) v += shake() * (horizontal ? shakeUX : shakeUY);
-        return px(Math.round(v));
-    }
-
-    private boolean isShaking(Room r) { return r == shakeRoom && shakeT < 1f; }
-
-    /** Shake in pixels (it lasts 0.42 seconds, see update): starts at 0, swings toward the attempted move first, then back and forth, fading out linearly. */
-    private float shake() {
-        return MathUtils.sin(shakeT * MathUtils.PI2 * 3f) * 3f * (1f - shakeT); // 3 swings, 3 px at most
+        return px(Math.round(pull.offset(r, horizontal) + shake.offset(r, horizontal)));
     }
 
     private void roundRect(float x, float y, float w, float h, float r) {
@@ -473,20 +510,7 @@ public class ShiftDeviceView {
         shapes.circle(x + r, y + h - r, r, 16);
         shapes.circle(x + w - r, y + h - r, r, 16);
     }
-
-    /**
-     * Every room is a light tile with a dark connector. Layered on top:
-     * - Locked: a slightly darker tile with its shading flipped, and brackets in the corners. The brackets show even
-     *   in the fog, so the player can see which rooms are locked before visiting them.
-     * - Entrances are not drawn here: they straddle the seam between two tiles, so they get their own pass (see drawEntranceLayer).
-     * - Start and end: a hub where the connector begins, a solid square for the start (where the signal comes from)
-     *   and a ring with a dot for the end (where it has to arrive). The shape alone tells them apart.
-     * The mouse is shown by the tile and the ring drawn over it (see drawHover):
-     * - Hovered and movable: a slow brightness pulse, with a white ring.
-     * - Hovered and stuck (locked or boxed in): a little dimmer, with a faint red tint and a red ring.
-     * - Selected (being dragged): a lighter tile that shrinks in by a pixel or two, and a white ring that shrinks with it.
-     * - Pushed on or refused: a red flash that fades, and the room springs back out while it shakes.
-     */
+    
     private void drawRoom(Room r) {
         float rv = shown(r); // 0 is fog, 1 is fully shown
         Room.RoomType type = r.getType();
@@ -510,7 +534,7 @@ public class ShiftDeviceView {
         shapes.rect(x, y, s, b);
 
         // connectors: a thin bar from the middle of the tile out to each side that has one, kept centered
-        int barPx = matchParity(slotPx, Math.max(1, slotPx / 6));
+        int barPx = barFor(slotPx);
         shapes.setColor(mix.set(base).lerp(PANEL, rv));
         connectors(r, x, y, s, px(barPx));
 
@@ -538,70 +562,82 @@ public class ShiftDeviceView {
         float s = slotSize() - 2 * px(in);
         int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);
         // a selected room is shrunk in, so the opening has further to reach to get to its neighbour
-        drawEntrances(r, roomX(r) + px(in), roomY(r) + px(in), s, slotPx, linePx() + in, 1f, rv, tileColor(r), true);
+        drawEntrances(r, roomX(r) + px(in), roomY(r) + px(in), s, slotPx, linePx + in, 1f, rv, tileColor(r), true);
     }
 
     private void drawEntrances(Room r, float x, float y, float s, int slotPx, int reach, float vis, float rv, Color base, boolean live) {
-        entrance(r, 0, r.getWallX(), r.getWallXOpenAmount(), true, x, y, s, slotPx, reach, vis, rv, base, live);
-        entrance(r, 3, r.getWallY(), r.getWallYOpenAmount(), false, x, y, s, slotPx, reach, vis, rv, base, live);
+        seam.x = x;
+        seam.y = y;
+        seam.s = s;
+        seam.slotPx = slotPx;
+        seam.reach = reach;
+        seam.vis = vis;
+        seam.rv = rv;
+        seam.base = base;
+        seam.live = live;
+        seam.horizontal = true;
+        entrance(r, 0, r.getWallX(), r.getWallXOpenAmount());
+        seam.horizontal = false;
+        entrance(r, 3, r.getWallY(), r.getWallYOpenAmount());
     }
 
-    /** One edge. connector is the room's cable on that side (0 north, the top edge, or 3 west, the left edge). */
-    private void entrance(Room r, int connector, Room.WallState state, float openness, boolean horizontal, float x, float y, float s,
-                          int slotPx, int reach, float vis, float rv, Color base, boolean live) {
+    /** One edge of the seam being drawn. connector is the room's cable on that side (0 north, the top edge, or 3 west, the left edge). */
+    private void entrance(Room r, int connector, Room.WallState state, float openness) {
         if (state == Room.WallState.NONE) return; // a solid wall: nothing is drawn
+        Seam g = seam;
         boolean isGate = state != Room.WallState.DOORWAY;
-        int gapPx = matchParity(slotPx, Math.max(3, Math.round(slotPx * 0.4f))); // the same parity as the edge, so the gap sits centered
-        int postPx = slotPx >= 20 ? 2 : 1;
-        if (gapPx + 2 * postPx > slotPx) postPx = 0; // a tiny ghost has no room for posts
-        int a = (slotPx - gapPx) / 2; // where the opening starts along the edge
-        int over = 1, deep = reach + 2 * over; // the gate's bar and posts also cover the edge pixels of both tiles
+        int gapPx = matchParity(g.slotPx, Math.max(3, Math.round(g.slotPx * 0.4f))); // the same parity as the edge, so the gap sits centered
+        int postPx = thickFor(g.slotPx);
+        if (gapPx + 2 * postPx > g.slotPx) postPx = 0; // a tiny ghost has no room for posts
+        int a = (g.slotPx - gapPx) / 2; // where the opening starts along the edge
+        int over = 1, deep = g.reach + 2 * over; // the gate's bar and posts also cover the edge pixels of both tiles
 
-        // the opening: the seam filled in with the room's colour, or with the pale passage colour while the room is still fogged
-        shapes.setColor(wall.set(BACKING).lerp(lit.set(base).lerp(PASSAGE, 1f - rv), vis));
-        edgeRect(horizontal, x, y, s, a, gapPx, 0, reach);
+        // the opening: the seam filled in with the room's own colour, which is the fog's while the room hasn't been visited
+        shapes.setColor(wall.set(BACKING).lerp(g.base, g.vis));
+        edgeRect(a, gapPx, 0, g.reach);
 
         // the cable across the opening; under a gate's bar, so a closed gate visibly blocks it. Lit if the power is already through
-        Room.Connector c = rv > 0.001f ? r.getConnector(connector) : null; // fog: no cables yet
+        Room.Connector c = g.rv > 0.001f ? r.getConnector(connector) : null; // fog: no cables yet
         if (c != null) {
-            int barPx = matchParity(slotPx, Math.max(1, slotPx / 6));
-            boolean through = live && c.isLit() && c.getLitTo() >= 0.999f && (!isGate || openness >= 0.999f);
-            if (through) shapes.setColor(lit.set(PANEL).lerp(POWER, power.getGlow(r) * rv));
-            else shapes.setColor(lit.set(base).lerp(PANEL, rv));
-            edgeRect(horizontal, x, y, s, (slotPx - barPx) / 2, barPx, 0, reach);
+            int barPx = barFor(g.slotPx);
+            boolean through = g.live && c.isLit() && c.getLitTo() >= 0.999f && (!isGate || openness >= 0.999f);
+            if (through) shapes.setColor(lit.set(PANEL).lerp(POWER, power.getGlow(r) * g.rv));
+            else shapes.setColor(lit.set(g.base).lerp(PANEL, g.rv));
+            edgeRect((g.slotPx - barPx) / 2, barPx, 0, g.reach);
         }
 
         if (!isGate) return;
         // the posts stand a pixel proud of the bar, so the frame still shows when the gate is open
         // posts and bar take the power's colour once the power has reached the gate: when a cable beside it is lit, or whenever the
         // gate itself is open or opening (it only opens for the power, and its cables don't always report lit)
-        float powered = live ? Math.max(rv > 0.001f ? powerAtGate(r, horizontal) * rv : 0f, openness * vis) : 0f;
-        shapes.setColor(postColor(base, vis).lerp(POWER, powered));
+        float powered = g.live ? Math.max(g.rv > 0.001f ? powerAtGate(r) * g.rv : 0f, openness * g.vis) : 0f;
+        shapes.setColor(postColor(g.base, g.vis).lerp(POWER, powered));
         if (postPx > 0) {
-            edgeRect(horizontal, x, y, s, a - postPx, postPx, -over - 1, deep + 2);
-            edgeRect(horizontal, x, y, s, a + gapPx, postPx, -over - 1, deep + 2);
+            edgeRect(a - postPx, postPx, -over - 1, deep + 2);
+            edgeRect(a + gapPx, postPx, -over - 1, deep + 2);
         }
         // the bar is the room's colour, lightened. As the gate opens it splits and each half slides back into its post.
         int half = Math.round(gapPx * 0.5f * (1f - openness));
         if (half * 2 >= gapPx) {
-            bar(horizontal, x, y, s, a, 0, gapPx, reach, over, base, vis, powered);
+            bar(a, 0, gapPx, over, powered);
         } else if (half > 0) {
-            bar(horizontal, x, y, s, a, 0, half, reach, over, base, vis, powered);
-            bar(horizontal, x, y, s, a, gapPx - half, gapPx, reach, over, base, vis, powered);
+            bar(a, 0, half, over, powered);
+            bar(a, gapPx - half, gapPx, over, powered);
         }
     }
 
     /** The part of a gate's bar from pixel from to pixel to of the opening (starting a pixels along the edge): plain, covering the seam plus over pixels of each tile. */
-    private void bar(boolean horizontal, float x, float y, float s, int a, int from, int to, int reach, int over, Color base, float vis, float powered) {
-        shapes.setColor(gate.set(base).lerp(GATE_BAR, GATE_LIGHTEN * vis).lerp(POWER, powered)); // yellow once the power has reached the gate, like its posts
-        edgeRect(horizontal, x, y, s, a + from, to - from, -over, reach + 2 * over);
+    private void bar(int a, int from, int to, int over, float powered) {
+        shapes.setColor(gate.set(seam.base).lerp(GATE_BAR, GATE_LIGHTEN * seam.vis).lerp(POWER, powered)); // yellow once the power has reached the gate, like its posts
+        edgeRect(a + from, to - from, -over, seam.reach + 2 * over);
     }
 
     /** The dark of a gate's posts: the room's tile colour darkened, fading in with vis. Written into the shared scratch colour wall. */
     private Color postColor(Color base, float vis) { return tone(wall, base, MathUtils.lerp(1f, GATE_POST_SHADE, vis)); }
 
-    /** How lit the power is at a gate on this room's top (horizontal) or left edge: the brighter of the glows of the two cables that meet there, 0 if neither is lit. */
-    private float powerAtGate(Room r, boolean horizontal) {
+    /** How lit the power is at a gate on this room's edge in the seam being drawn: the brighter of the glows of the two cables that meet there, 0 if neither is lit. */
+    private float powerAtGate(Room r) {
+        boolean horizontal = seam.horizontal;
         Room.Connector own = r.getConnector(horizontal ? 0 : 3);
         float g = own != null && own.isLit() ? power.getGlow(r) : 0f;
         Room n = horizontal ? roomAt(r.getGridX() - 1, r.getGridY()) : roomAt(r.getGridX(), r.getGridY() - 1);
@@ -610,19 +646,12 @@ public class ShiftDeviceView {
         return MathUtils.clamp(g, 0f, 1f);
     }
 
-    /**
-     * A rect on an edge of the tile at (x, y) with size s: along is in pixels from the tile's corner (going right along
-     * the top edge, up along the left edge), across is in pixels outward from the edge (negative is inward).
-     */
-    private void edgeRect(boolean horizontal, float x, float y, float s, int along, int alongLen, int across, int acrossLen) {
-        if (horizontal) shapes.rect(x + px(along), y + s + px(across), px(alongLen), px(acrossLen));
-        else shapes.rect(x - px(across + acrossLen), y + px(along), px(acrossLen), px(alongLen));
+    private void edgeRect(int along, int alongLen, int across, int acrossLen) {
+        Seam g = seam;
+        if (g.horizontal) shapes.rect(g.x + px(along), g.y + g.s + px(across), px(alongLen), px(acrossLen));
+        else shapes.rect(g.x - px(across + acrossLen), g.y + px(along), px(acrossLen), px(alongLen));
     }
 
-    /**
-     * The colour of a room's tile: it fades from fog to a shown room, locked rooms are slightly darker, and the mouse
-     * state brightens, dims or tints it. Written into the shared scratch colour tint, which is returned.
-     */
     private Color tileColor(Room r) {
         float rv = shown(r);
         boolean selected = r == rooms.getDragged();
@@ -631,7 +660,7 @@ public class ShiftDeviceView {
         float mouse = selected ? SELECT_TILE
             : movable ? 1f + HOVER_PULSE * (0.5f + 0.5f * MathUtils.sin(clock * 3f))
             : hovered ? 0.92f : 1f;
-        float flash = r == pullRoom ? Math.min(1f, pullShown) * 0.5f : isShaking(r) ? (1f - shakeT) * 0.5f : 0f;
+        float flash = pull.on(r) ? pull.flash(r) : shake.flash(r);
         float red = Math.max(flash, hovered && !movable ? 0.2f : 0f);
         Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (isLocked(r) ? 1f - 0.12f * rv : 1f) * mouse);
         if (red > 0f) base.lerp(INVALID_MARK, red);
@@ -661,7 +690,7 @@ public class ShiftDeviceView {
      * step with the fog. The arm grows with the cell and is never shorter than 2 px.
      */
     private void drawBrackets(float x, float y, float s, int slotPx, Color base) {
-        int t = slotPx >= 20 ? 2 : 1, arm = Math.max(2, slotPx / 5);
+        int t = thickFor(slotPx), arm = Math.max(2, slotPx / 5);
         float pin = px(1), pt = px(t), pa = px(arm);
         float left = x + pin, right = x + s - pin - pt, bottom = y + pin, top = y + s - pin - pt;
         shapes.setColor(tone(edge, base, BRACKET_SHADE));
@@ -677,13 +706,8 @@ public class ShiftDeviceView {
         shapes.rect(right, y + s - pin - pa, pt, pa - pt);
     }
 
-    /** The size of the square at the middle of a start or end room, on whole pixels so it sits centered. */
     private static int nodePx(int slotPx, int barPx) { return matchParity(slotPx, Math.max(barPx + 2, Math.round(slotPx * 0.4f))); }
 
-    /**
-     * The part of a connector from fraction from to fraction to of its length (0 at the middle of the tile, 1 at its edge), on whole pixels.
-     * Where it starts at the middle it covers the bar's whole end, so the corner of a bend is filled.
-     */
     private void litBar(float x, float y, float s, int slotPx, int barPx, int d, float from, float to) {
         float mid = (s - px(barPx)) / 2f, c = slotPx / 2f;
         boolean forward = d == 0 || d == 1; // North and East run toward higher x or y
@@ -700,10 +724,6 @@ public class ShiftDeviceView {
         else shapes.rect(x + px(lo), y + mid, px(hi - lo), px(barPx)); // East and West run across
     }
 
-    /**
-     * The marker at the middle of a start or end room, drawn in the connector's color. Its size is picked so it sits
-     * exactly centered on whole pixels: solid for the start, a ring with a dot for the end.
-     */
     private void hub(float x, float y, int slotPx, int barPx, boolean ring, Color base, Color node) {
         int nodePx = nodePx(slotPx, barPx);
         float n = px(nodePx), o = px((slotPx - nodePx) / 2);
