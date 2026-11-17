@@ -1,10 +1,15 @@
 {
-  "size": [5, 5],
+  "size": [3, 4],
   "rooms": [
-    { "at": [0, 0], "type": "start", "connectors": "e" },
-    { "at": [0, 1], "connectors": "ew", "wallY": "gate" },
-    { "at": [0, 2], "type": "end", "connectors": "w", "wallY": "gate" },
-    { "at": [1, 1], "type": "unmovable" }
-  ],
-  "props": []
+    {"at":[0,0],"type":"start","wallX":"doorway","wallY":"doorway","connectors":"e"},
+    {"at":[0,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"es"},
+    {"at":[0,2],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":"es"},
+    {"at":[1,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ne"},
+    {"at":[1,2],"type":"default","wallX":"doorway","wallY":"doorway","connectors":""},
+    {"at":[1,3],"type":"end","wallX":"doorway","wallY":"doorway","connectors":"sw"},
+    {"at":[2,0],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ew"},
+    {"at":[2,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"new"},
+    {"at":[2,2],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":"nw"},
+    {"at":[2,3],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ns"}
+  ]
 }

@@ -39,11 +39,15 @@ public class ShiftDeviceView {
     private static final Color BACKING = new Color(0.25f, 0.28f, 0.225f, 1f); // dark green behind the grid, close to the panel's shaded bottom edge
     private static final Color VOID = new Color(0.29f, 0.33f, 0.26f, 1f); // empty cells, slightly lighter than the backing
     private static final Color ROOM = new Color(0.66f, 0.72f, 0.53f, 1f); // a shown room: darker than the power's colour, so the power stands out on it
+    private static final Color PASSAGE = new Color(0.76f, 0.82f, 0.62f, 1f); // a doorway's fill in the fog: pale enough to stand out from the dark seam (over 3:1) before the room is visited
     private static final Color POWER = new Color(1f, 0.96f, 0.60f, 1f);
     private static final Color FOG = new Color(0.47f, 0.54f, 0.52f, 1f); // a room the player hasn't been in: it is there, but nothing about it shows
     private static final Color HOVER_MARK = new Color(0.34f, 0.55f, 0.27f, 1f); // the one accent colour: the frame on a slot a room will move into
     private static final Color INVALID_MARK = new Color(0.78f, 0.20f, 0.16f, 1f); // tint for a room that can't move or a push that was refused
     private static final Color HOVER_RING = new Color(1f, 1f, 1f, 1f);
+    private static final Color GATE_BAR = new Color(1f, 1f, 1f, 1f); // what a gate's bar is lightened toward; it is never drawn as pure white
+    private static final float GATE_LIGHTEN = 0.6f; // a gate's bar is its room's tile colour, this far toward white
+    private static final float GATE_POST_SHADE = 0.35f; // a gate's posts are its room's tile colour at this brightness
     private static final float TARGET_SHADE = 2.5f; // the will-move frame is pale, because the target is a dark slot
     private static final float HOVER_PULSE = 0.10f; // a hovered, movable room breathes between 1.0 and 1.1 times its brightness
     private static final float SELECT_TILE = 1.12f; // the selected room's tile is lightened by this much
@@ -56,7 +60,7 @@ public class ShiftDeviceView {
     private final RoomController rooms;
     private final PowerController power; // where the power has got to, drawn along the connectors
     private final Vector2 tmp = new Vector2();
-    private final Color edge = new Color(), tint = new Color(), lit = new Color(), mix = new Color(); // scratch colors for shades, fades and the power
+    private final Color edge = new Color(), tint = new Color(), lit = new Color(), mix = new Color(), wall = new Color(), gate = new Color(); // scratch colors for shades, fades, the power and entrances
 
     // Size of the visible area in world units (changes with the window)
     private float worldW = Config.WORLD_WIDTH, worldH = Config.WORLD_HEIGHT;
@@ -318,6 +322,8 @@ public class ShiftDeviceView {
         drawDragPreview();
         Room selected = rooms.getDragged();
         drawHover(selected != null ? selected : roomAt(cursorX, cursorY)); // the selected room, or else the one under the cursor
+        // Entrances straddle the seam between two tiles, so they are drawn last, over both neighbours and over the hover ring
+        for (int i = 0; i < list.size; i++) drawEntranceLayer(list.get(i));
 
         // The player is a whole-pixel square (a circle lands between pixels when the cell is odd)
         int slotPx = Math.round(slotSize() * Config.PIXELS_PER_UNIT), markPx = slotPx >= 20 ? 5 : 3;
@@ -334,7 +340,7 @@ public class ShiftDeviceView {
     /**
      * Where a drag would drop the room: a ghost of it grows into the empty slot, with its connectors and, for a start
      * or end room, its centre hub (solid for the start, ring and dot for the end), all drawn at the ghost's current
-     * size. If the player hasn't been in the room yet the ghost stays a plain tile, so the fog isn't given away.
+     * size. If the player hasn't been in the room yet the ghost has no connectors or hub, so the fog isn't given away.
      * Once letting go will move it, the ghost brightens and gets a pale green frame.
      */
     private void drawDragPreview() {
@@ -356,6 +362,10 @@ public class ShiftDeviceView {
         shapes.rect(gx0, gy0, size, size);
 
         float known = shown(dragged); // 0 if the player hasn't been in this room yet
+        if (sizePx >= 6) { // the entrances show even in the fog, like on the room itself
+            int reach = linePx() + (fullPx - sizePx) / 2; // the ghost is still growing, so its doorways stretch across the extra gap
+            drawEntrances(dragged, gx0, gy0, size, sizePx, reach, will ? 1f : 0.7f, known * (will ? 1f : 0.7f), mix, false);
+        }
         if (known > 0.001f && sizePx >= 6) {
             int barPx = matchParity(sizePx, Math.max(1, sizePx / 6));
             lit.set(mix).lerp(PANEL, known * (will ? 1f : 0.7f)); // connector and hub colour
@@ -468,6 +478,7 @@ public class ShiftDeviceView {
      * Every room is a light tile with a dark connector. Layered on top:
      * - Locked: a slightly darker tile with its shading flipped, and brackets in the corners. The brackets show even
      *   in the fog, so the player can see which rooms are locked before visiting them.
+     * - Entrances are not drawn here: they straddle the seam between two tiles, so they get their own pass (see drawEntranceLayer).
      * - Start and end: a hub where the connector begins, a solid square for the start (where the signal comes from)
      *   and a ring with a dot for the end (where it has to arrive). The shape alone tells them apart.
      * The mouse is shown by the tile and the ring drawn over it (see drawHover):
@@ -485,17 +496,7 @@ public class ShiftDeviceView {
         int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);
         float x = roomX(r) + px(in), y = roomY(r) + px(in);
 
-        boolean selected = r == rooms.getDragged();
-        boolean hovered = !selected && rooms.getDragged() == null && r.getGridX() == cursorX && r.getGridY() == cursorY;
-        boolean movable = hovered && canSlide(r);
-        float mouse = selected ? SELECT_TILE
-            : movable ? 1f + HOVER_PULSE * (0.5f + 0.5f * MathUtils.sin(clock * 3f))
-            : hovered ? 0.92f : 1f;
-        float flash = r == pullRoom ? Math.min(1f, pullShown) * 0.5f : isShaking(r) ? (1f - shakeT) * 0.5f : 0f;
-        float red = Math.max(flash, hovered && !movable ? 0.2f : 0f);
-        // the tile fades from fog to a shown room; locked rooms are a slightly darker tile; the mouse state brightens or dims it
-        Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (locked ? 1f - 0.12f * rv : 1f) * mouse);
-        if (red > 0f) base.lerp(INVALID_MARK, red);
+        Color base = tileColor(r);
         shapes.setColor(base);
         shapes.rect(x, y, s, s);
 
@@ -528,6 +529,113 @@ public class ShiftDeviceView {
             node.lerp(POWER, (start ? power.getStartGlow() : power.getEndPurple()) * rv);
             hub(x, y, slotPx, barPx, end, base, node);
         }
+    }
+
+    /** Draws one room's entrances over the finished tiles, at the room's current size and position. */
+    private void drawEntranceLayer(Room r) {
+        float rv = shown(r); // entrances show even in the fog; only the cables wait for the room to be visited
+        int in = insetPx(r);
+        float s = slotSize() - 2 * px(in);
+        int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);
+        // a selected room is shrunk in, so the opening has further to reach to get to its neighbour
+        drawEntrances(r, roomX(r) + px(in), roomY(r) + px(in), s, slotPx, linePx() + in, 1f, rv, tileColor(r), true);
+    }
+
+    private void drawEntrances(Room r, float x, float y, float s, int slotPx, int reach, float vis, float rv, Color base, boolean live) {
+        entrance(r, 0, r.getWallX(), r.getWallXOpenAmount(), true, x, y, s, slotPx, reach, vis, rv, base, live);
+        entrance(r, 3, r.getWallY(), r.getWallYOpenAmount(), false, x, y, s, slotPx, reach, vis, rv, base, live);
+    }
+
+    /** One edge. connector is the room's cable on that side (0 north, the top edge, or 3 west, the left edge). */
+    private void entrance(Room r, int connector, Room.WallState state, float openness, boolean horizontal, float x, float y, float s,
+                          int slotPx, int reach, float vis, float rv, Color base, boolean live) {
+        if (state == Room.WallState.NONE) return; // a solid wall: nothing is drawn
+        boolean isGate = state != Room.WallState.DOORWAY;
+        int gapPx = matchParity(slotPx, Math.max(3, Math.round(slotPx * 0.4f))); // the same parity as the edge, so the gap sits centered
+        int postPx = slotPx >= 20 ? 2 : 1;
+        if (gapPx + 2 * postPx > slotPx) postPx = 0; // a tiny ghost has no room for posts
+        int a = (slotPx - gapPx) / 2; // where the opening starts along the edge
+        int over = 1, deep = reach + 2 * over; // the gate's bar and posts also cover the edge pixels of both tiles
+
+        // the opening: the seam filled in with the room's colour, or with the pale passage colour while the room is still fogged
+        shapes.setColor(wall.set(BACKING).lerp(lit.set(base).lerp(PASSAGE, 1f - rv), vis));
+        edgeRect(horizontal, x, y, s, a, gapPx, 0, reach);
+
+        // the cable across the opening; under a gate's bar, so a closed gate visibly blocks it. Lit if the power is already through
+        Room.Connector c = rv > 0.001f ? r.getConnector(connector) : null; // fog: no cables yet
+        if (c != null) {
+            int barPx = matchParity(slotPx, Math.max(1, slotPx / 6));
+            boolean through = live && c.isLit() && c.getLitTo() >= 0.999f && (!isGate || openness >= 0.999f);
+            if (through) shapes.setColor(lit.set(PANEL).lerp(POWER, power.getGlow(r) * rv));
+            else shapes.setColor(lit.set(base).lerp(PANEL, rv));
+            edgeRect(horizontal, x, y, s, (slotPx - barPx) / 2, barPx, 0, reach);
+        }
+
+        if (!isGate) return;
+        // the posts stand a pixel proud of the bar, so the frame still shows when the gate is open
+        // posts and bar take the power's colour once the power has reached the gate: when a cable beside it is lit, or whenever the
+        // gate itself is open or opening (it only opens for the power, and its cables don't always report lit)
+        float powered = live ? Math.max(rv > 0.001f ? powerAtGate(r, horizontal) * rv : 0f, openness * vis) : 0f;
+        shapes.setColor(postColor(base, vis).lerp(POWER, powered));
+        if (postPx > 0) {
+            edgeRect(horizontal, x, y, s, a - postPx, postPx, -over - 1, deep + 2);
+            edgeRect(horizontal, x, y, s, a + gapPx, postPx, -over - 1, deep + 2);
+        }
+        // the bar is the room's colour, lightened. As the gate opens it splits and each half slides back into its post.
+        int half = Math.round(gapPx * 0.5f * (1f - openness));
+        if (half * 2 >= gapPx) {
+            bar(horizontal, x, y, s, a, 0, gapPx, reach, over, base, vis, powered);
+        } else if (half > 0) {
+            bar(horizontal, x, y, s, a, 0, half, reach, over, base, vis, powered);
+            bar(horizontal, x, y, s, a, gapPx - half, gapPx, reach, over, base, vis, powered);
+        }
+    }
+
+    /** The part of a gate's bar from pixel from to pixel to of the opening (starting a pixels along the edge): plain, covering the seam plus over pixels of each tile. */
+    private void bar(boolean horizontal, float x, float y, float s, int a, int from, int to, int reach, int over, Color base, float vis, float powered) {
+        shapes.setColor(gate.set(base).lerp(GATE_BAR, GATE_LIGHTEN * vis).lerp(POWER, powered)); // yellow once the power has reached the gate, like its posts
+        edgeRect(horizontal, x, y, s, a + from, to - from, -over, reach + 2 * over);
+    }
+
+    /** The dark of a gate's posts: the room's tile colour darkened, fading in with vis. Written into the shared scratch colour wall. */
+    private Color postColor(Color base, float vis) { return tone(wall, base, MathUtils.lerp(1f, GATE_POST_SHADE, vis)); }
+
+    /** How lit the power is at a gate on this room's top (horizontal) or left edge: the brighter of the glows of the two cables that meet there, 0 if neither is lit. */
+    private float powerAtGate(Room r, boolean horizontal) {
+        Room.Connector own = r.getConnector(horizontal ? 0 : 3);
+        float g = own != null && own.isLit() ? power.getGlow(r) : 0f;
+        Room n = horizontal ? roomAt(r.getGridX() - 1, r.getGridY()) : roomAt(r.getGridX(), r.getGridY() - 1);
+        Room.Connector facing = n != null ? n.getConnector(horizontal ? 2 : 1) : null;
+        if (facing != null && facing.isLit()) g = Math.max(g, power.getGlow(n));
+        return MathUtils.clamp(g, 0f, 1f);
+    }
+
+    /**
+     * A rect on an edge of the tile at (x, y) with size s: along is in pixels from the tile's corner (going right along
+     * the top edge, up along the left edge), across is in pixels outward from the edge (negative is inward).
+     */
+    private void edgeRect(boolean horizontal, float x, float y, float s, int along, int alongLen, int across, int acrossLen) {
+        if (horizontal) shapes.rect(x + px(along), y + s + px(across), px(alongLen), px(acrossLen));
+        else shapes.rect(x - px(across + acrossLen), y + px(along), px(acrossLen), px(alongLen));
+    }
+
+    /**
+     * The colour of a room's tile: it fades from fog to a shown room, locked rooms are slightly darker, and the mouse
+     * state brightens, dims or tints it. Written into the shared scratch colour tint, which is returned.
+     */
+    private Color tileColor(Room r) {
+        float rv = shown(r);
+        boolean selected = r == rooms.getDragged();
+        boolean hovered = !selected && rooms.getDragged() == null && r.getGridX() == cursorX && r.getGridY() == cursorY;
+        boolean movable = hovered && canSlide(r);
+        float mouse = selected ? SELECT_TILE
+            : movable ? 1f + HOVER_PULSE * (0.5f + 0.5f * MathUtils.sin(clock * 3f))
+            : hovered ? 0.92f : 1f;
+        float flash = r == pullRoom ? Math.min(1f, pullShown) * 0.5f : isShaking(r) ? (1f - shakeT) * 0.5f : 0f;
+        float red = Math.max(flash, hovered && !movable ? 0.2f : 0f);
+        Color base = tone(tint, mix.set(FOG).lerp(ROOM, rv), (isLocked(r) ? 1f - 0.12f * rv : 1f) * mouse);
+        if (red > 0f) base.lerp(INVALID_MARK, red);
+        return base;
     }
 
     /** Draws a room's connectors in the current colour: a bar of width bar from the middle of the s-sized tile at (x, y) out to each side that has one. */
