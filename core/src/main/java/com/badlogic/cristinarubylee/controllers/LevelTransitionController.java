@@ -61,6 +61,15 @@ public class LevelTransitionController {
         setPhase(Phase.PLACING_DEVICE);
     }
 
+    /** Goes straight to playing, with the room in place and no fade: the main menu starts the level this way. */
+    public void skipIntro() {
+        if (phase != Phase.INTRO) return;
+        Rumble.stop();
+        lift = 0f;
+        for (Room room : rooms.getRooms()) room.setLift(0f, 0f);
+        setPhase(Phase.PLAYING);
+    }
+
     public void reset() {
         phase = Phase.INTRO;
         Rumble.rumble(INTRO_RUMBLE_POWER, INTRO_SECONDS);

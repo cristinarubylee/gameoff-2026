@@ -23,6 +23,7 @@ public class LevelSelectScreen implements Screen {
         if (Gdx.input.isKeyJustPressed(Input.Keys.UP)) selected = (selected + count - 1) % count;
         if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) selected = (selected + 1) % count;
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) root.playLevel(selected);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) root.showMenu();
 
         ScreenUtils.clear(0.08f, 0.08f, 0.06f, 1f);
         root.batch.getProjectionMatrix().setToOrtho2D(0, 0, screenW, screenH);

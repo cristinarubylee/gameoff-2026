@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +35,21 @@ public class Player implements Drawable, Collidable {
     private int direction = 4;
     private float stateTime = 0f;
     private State state = State.Idle;
+    private TextureRegion sleepFrame;
+    private Texture sleepZ;
+
+    // Player hops awake!
+    private static final float HOP_SECONDS = 0.35f;
+    private static final float HOP_HEIGHT = 0.25f; // world units
+    private float hopTime = HOP_SECONDS;
+
+    // The Z's over the sleeping player
+    private static final int Z_COUNT = 3; // Z's in the air at once
+    private static final float Z_PERIOD = 2.5f;
+    private static final float Z_START_HEIGHT = 0.55f;
+    private static final float Z_START_X = 0.12f;
+    private static final float Z_RISE = 0.7f;
+    private static final float Z_SWAY = 0.06f;
 
     public Player(float gridX, float gridY, HashMap<String, Spritesheet> spritesheets) {
         for (String key : spritesheets.keySet()) {
@@ -61,9 +77,26 @@ public class Player implements Drawable, Collidable {
 
     public void setLift(float x, float y) { liftX = x; liftY = y; }
 
+    /** Puts the player to sleep: this image is drawn, facing south, in place of the animations, with Z's floating above. */
+    public void setSleeping(TextureRegion frame, Texture z) {
+        sleepFrame = frame;
+        sleepZ = z;
+    }
+
+    /** The sleeping image is dropped and the next frame is the idle animation, facing south, from its first frame. */
+    public void wake() {
+        sleepFrame = null;
+        stateTime = 0f;
+        hopTime = 0f; // hop up as the idle animation starts
+    }
+
     public void tick(float delta) {
         stateTime += delta;
+        if (hopTime < HOP_SECONDS) hopTime += delta;
     }
+
+    /** True while the wake-up hop is happening. */
+    public boolean isHopping() { return hopTime < HOP_SECONDS; }
 
     public void setState(State state) {
         if (state != this.state) {
@@ -102,48 +135,49 @@ public class Player implements Drawable, Collidable {
     }
 
     public void draw(SpriteBatch batch) {
-        TextureRegion frame;
-        int flip = 1;
-        boolean looping = true;
-
-        List<Animation<TextureRegion>> currentAnimation = animations.get("walking");
-
-        switch (state) {
-            case Walking -> currentAnimation = animations.get("walking");
-            case Interact -> {
-                currentAnimation = animations.get("interact");
-                looping = false;
-            }
-            default -> currentAnimation = animations.get("idle");
+        if (sleepFrame != null) {
+            drawFrame(batch, sleepFrame, 1);
+            drawSleepZs(batch);
+            return;
         }
 
-        switch (direction) {
-            case 0 -> frame = currentAnimation.get(4).getKeyFrame(stateTime, looping);
-            case 1 -> frame = currentAnimation.get(3).getKeyFrame(stateTime, looping);
-            case 2 -> frame = currentAnimation.get(2).getKeyFrame(stateTime, looping);
-            case 3 -> frame = currentAnimation.get(1).getKeyFrame(stateTime, looping);
-            case 4 -> frame = currentAnimation.get(0).getKeyFrame(stateTime, looping);
-            case 5 -> {
-                frame = currentAnimation.get(1).getKeyFrame(stateTime, looping);
-                flip = -1;
-            }
-            case 6 -> {
-                frame = currentAnimation.get(2).getKeyFrame(stateTime, looping);
-                flip = -1;
-            }
-            case 7 -> {
-                frame = currentAnimation.get(3).getKeyFrame(stateTime, looping);
-                flip = -1;
-            }
-            default -> frame = new TextureRegion();
-        }
+        String key = switch (state) {
+            case Walking -> "walking";
+            case Interact -> "interact";
+            default -> "idle";
+        };
+        // Directions 0-4 go from north round to south on the right side, 5-7 are the left side, mirrored
+        int row = direction <= 4 ? 4 - direction : direction - 4;
+        TextureRegion frame = animations.get(key).get(row).getKeyFrame(stateTime, state != State.Interact);
+        drawFrame(batch, frame, direction > 4 ? -1 : 1);
+    }
 
+    /** The Z's rise from the head, each fading in and out, staggered. Same pixel scale as the sprites. */
+    private void drawSleepZs(SpriteBatch batch) {
+        if (sleepZ == null) return;
+        float ppu = Config.PIXELS_PER_UNIT;
+        float w = sleepZ.getWidth() / ppu, h = sleepZ.getHeight() / ppu;
+        for (int i = 0; i < Z_COUNT; i++) {
+            float t = (stateTime / Z_PERIOD + i / (float) Z_COUNT) % 1f; // 0 when it appears, 1 when it is gone
+            float x = getWorldX() + Z_START_X + MathUtils.sin(t * MathUtils.PI2) * Z_SWAY + liftX;
+            float y = getWorldY() + Z_START_HEIGHT + t * Z_RISE + liftY;
+            x = Math.round((x - w / 2f) * ppu) / ppu; // centred on x, snapped to the sprite pixel grid
+            y = Math.round(y * ppu) / ppu;
+            batch.setColor(1f, 1f, 1f, MathUtils.sin(t * MathUtils.PI)); // fades in, then out
+            batch.draw(sleepZ, x, y, w, h);
+        }
+        batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** Draws a frame with its bottom centre on the player's feet. flip is -1 to mirror it. */
+    private void drawFrame(SpriteBatch batch, TextureRegion frame, int flip) {
         float ppu = Config.PIXELS_PER_UNIT;
         float width = frame.getRegionWidth() / ppu;
         float height = frame.getRegionHeight() / ppu;
 
         float drawX = Math.round((getWorldX() - (width / 2f * flip) + liftX) * ppu) / ppu;
-        float drawY = Math.round((getWorldY() + liftY) * ppu) / ppu;
+        float hop = isHopping() ? HOP_HEIGHT * 4f * (hopTime / HOP_SECONDS) * (1f - hopTime / HOP_SECONDS) : 0f; // parabola: up and back down
+        float drawY = Math.round((getWorldY() + liftY + hop) * ppu) / ppu;
 
         batch.draw(frame, drawX, drawY, width * flip, height);
     }

@@ -19,6 +19,13 @@ public class Rumble {
         currentTime = 0;
     }
 
+    /** Ends any rumble in progress. */
+    public static void stop() {
+        time = 0;
+        currentTime = 0;
+        pos.set(0f, 0f, 0f);
+    }
+
     public static Vector3 tick(float delta) {
         if (currentTime <= time) {
             currentPower = power * ((time - currentTime) / time);

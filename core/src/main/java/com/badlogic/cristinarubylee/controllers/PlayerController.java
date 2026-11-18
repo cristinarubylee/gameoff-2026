@@ -19,7 +19,7 @@ public class PlayerController {
 
     public void update(float delta, boolean canMove) {
         player.tick(delta);
-        if (player.isInteracting()) return;
+        if (player.isInteracting() || player.isHopping()) return;
 
         int ix = 0, iy = 0;
         if (canMove) {

@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -49,10 +50,13 @@ public class GameScreen implements Screen {
     // Spare buffer pixels around the visible area. The camera's sub-pixel offset slides the buffer by less than one
     // buffer pixel, and this keeps its edge from ever showing.
     private static final int PAD = 1;
+    private static final float MENU_DIM = 0.45f; // main menu: how dark the world is (0 = not at all, 1 = black); eases to 0 as the camera centres
+    private static final float MENU_SHIFT = 0.2f; // main menu: how far the camera is pulled left, as a fraction of the visible width
     private final int baseW, baseH; // narrowest visible area (MIN_ASPECT) and its height, in pixels
     private FrameBuffer worldFbo;
     private FrameBuffer overlayFbo; // the popups: not blurred, but shifted with the world so they stay glued to it
     private FrameBuffer uiFbo;
+    private int visBufW; // width of the visible area in buffer pixels
     private int fboW, fboH; // current buffer size in pixels, including PAD on every side
     private int screenW, screenH; // window size in pixels
     private float scale = 1f; // window pixels per buffer pixel (usually fractional)
@@ -94,14 +98,23 @@ public class GameScreen implements Screen {
     private final PowerController powerController;
     private Lectern startLectern, endLectern;
 
+    // Main menu: null unless this screen was made as the menu, which is the first level with the player asleep
+    private final MenuController menuController;
+    private final MainMenuView menuView;
+
     public GameScreen(GDXRoot root, int levelIndex) {
+        this(root, levelIndex, false);
+    }
+
+    /** menu: show the main menu over this level (the first one) instead of starting to play it. */
+    public GameScreen(GDXRoot root, int levelIndex, boolean menu) {
         this.root = root;
         this.levelIndex = levelIndex;
         this.level = root.getLevels().get(levelIndex);
         this.rows = level.rows;
         this.cols = level.cols;
 
-        baseW = Math.round(Config.WORLD_WIDTH * PPU);
+        visBufW = baseW = Math.round(Config.WORLD_WIDTH * PPU);
         baseH = Math.round(Config.WORLD_HEIGHT * PPU);
 
         camera = new OrthographicCamera();
@@ -171,7 +184,23 @@ public class GameScreen implements Screen {
         tutorialView = levelIndex != 0 ? null : new TutorialView(viewport, player, roomController, shiftDeviceView,
             loadOptional("ui/open_device_popup.png"), loadOptional("ui/move_room_popup.png"), loadOptional("ui/close_device_popup.png"));
 
+        if (menu) {
+            // The player starts asleep. Without the image they simply start out idle.
+            Texture sleep = loadOptional("player/sleep.png");
+            if (sleep != null) player.setSleeping(new TextureRegion(sleep), loadOptional("ui/sleep_z.png"));
+            levelTransitionController.skipIntro(); // the room is already in place behind the menu
+            menuView = new MainMenuView(loadOptional("ui/title.png"), PAD);
+            menuController = new MenuController(root::showSelector, this::openOptions, player::wake);
+        } else {
+            menuView = null;
+            menuController = null;
+        }
+
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
+    }
+
+    private void openOptions() {
+        Gdx.app.log("GameScreen", "Options pressed: there is no options screen yet");
     }
 
     /** Loads a texture that is disposed along with this screen. */
@@ -232,6 +261,7 @@ public class GameScreen implements Screen {
         viewport.update(w, h, true);
         shiftDeviceView.resize(worldW, worldH, w, h);
         levelTransitionController.setViewHeight(worldH);
+        if (menuView != null) menuView.setBufferSize(w, h);
     }
 
     @Override
@@ -242,17 +272,20 @@ public class GameScreen implements Screen {
     @Override
     public void render(float delta) {
         // Draw your screen here. "delta" is the time since last render in seconds.
+        if (menuController != null && menuController.isActive()) updateMenu(delta);
+        boolean inMenu = menuController != null && menuController.isActive();
+
         boolean deviceUnlocked = isDeviceUnlocked();
         if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
         if (deviceUnlocked && levelTransitionController.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
         }
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+        if (!inMenu && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             root.playLevel(levelIndex); // start the level over
         }
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && !shiftDeviceView.isOpen()) { // Escape also cancels in the device
+        if (!inMenu && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && !shiftDeviceView.isOpen()) { // Escape also cancels in the device
             root.showSelector();
         }
 
@@ -268,10 +301,10 @@ public class GameScreen implements Screen {
         if (tutorialView != null) tutorialView.update(deviceUnlocked && levelTransitionController.isDeviceEnabled());
 
         boolean playing = levelTransitionController.isPlaying();
-        boolean canWalk = playing && !roomController.isBusy();
+        boolean canWalk = playing && !inMenu && !roomController.isBusy();
         playerController.update(delta, canWalk);
 
-        interactionController.update(playing);
+        interactionController.update(playing && !inMenu);
 
         roomController.update(delta);
         powerController.update(delta);
@@ -342,7 +375,8 @@ public class GameScreen implements Screen {
         }
 
         // Apply the shake on top, only for drawing
-        float finalX = camX + shakeX;
+        float menuShift = menuController != null ? menuController.getPanShift() * visBufW / PPU * MENU_SHIFT : 0f;
+        float finalX = camX + shakeX - menuShift; // pulled left, so the room lands on the right of the screen
         float finalY = camY + shakeY + CAM_OFFSET_Y;
         float sx = snap(finalX), sy = snap(finalY);
         camera.position.set(sx, sy, 0f);
@@ -376,6 +410,7 @@ public class GameScreen implements Screen {
         uiFbo.begin();
         ScreenUtils.clear(0, 0, 0, 0);
         shiftDeviceView.render(player);
+        if (menuView != null && inMenu) menuView.render(batch, fboW, fboH, menuController.getUiAlpha(), menuController.getSelected());
         endingView.render(batch, fboW, fboH, levelTransitionController.getTextAlpha());
         uiFbo.end();
 
@@ -407,6 +442,16 @@ public class GameScreen implements Screen {
             false, true);
         batch.end();
 
+        // Main menu: darken the world only, so the title and buttons (drawn next) stay bright
+        if (menuController != null && menuController.getPanShift() > 0f) {
+            batch.setShader(null); // plain colour, not the tilt-shift
+            batch.begin();
+            batch.setColor(0f, 0f, 0f, MENU_DIM * menuController.getPanShift());
+            batch.draw(black, visX, visY, visW, visH);
+            batch.setColor(Color.WHITE);
+            batch.end();
+        }
+
         // Popups, then the UI, on top, with the same sharp-bilinear scaling. The popups move with the world; the UI stays put.
         batch.setShader(pixelUpscale.getShader());
         batch.begin();
@@ -425,6 +470,7 @@ public class GameScreen implements Screen {
 
         // Fade in from black at the start of a level
         float fade = levelTransitionController.getFadeAlpha();
+        if (menuController != null) fade = Math.max(fade, menuController.getBlackAlpha());
         if (fade > 0f) {
             batch.begin();
             batch.setColor(0f, 0f, 0f, fade);
@@ -432,6 +478,16 @@ public class GameScreen implements Screen {
             batch.setColor(Color.WHITE);
             batch.end();
         }
+    }
+
+    /** Works out which menu button the mouse is on and lets the menu react. */
+    private void updateMenu(float delta) {
+        // Window pixels to buffer pixels, y up (the window's y is measured from the top)
+        float bx = (Gdx.input.getX() - blitX) / scale;
+        float byFromTop = (Gdx.input.getY() - (screenH - blitY - blitH)) / scale;
+        int under = menuView.buttonAt(bx, fboH - byFromTop);
+        boolean moved = Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0; // a resting mouse doesn't override the keys
+        menuController.update(delta, moved ? under : -1, Gdx.input.justTouched() ? under : -1);
     }
 
     private boolean isDeviceUnlocked() {
@@ -457,7 +513,6 @@ public class GameScreen implements Screen {
 
         // The visible area is always baseH buffer pixels tall. Its width follows the window, between MIN_ASPECT
         // and MAX_ASPECT.
-        int visBufW;
         if (width / (float) height < MIN_ASPECT) {
             // Narrower than the narrowest view: fit the width, bars above and below
             scale = width / (float) baseW;
@@ -518,6 +573,7 @@ public class GameScreen implements Screen {
         tiltShift.dispose();
         pixelUpscale.dispose();
         endingView.dispose();
+        if (menuView != null) menuView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();
         for (Texture t : textures) t.dispose();

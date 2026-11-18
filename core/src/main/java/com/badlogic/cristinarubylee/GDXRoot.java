@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Array;
 public class GDXRoot extends Game {
     private static final int SELECTOR = -1;
     private static final int NOTHING = -2;
+    private static final int MENU = -3;
 
     public SpriteBatch batch;
     private Array<LevelData> levels;
@@ -21,7 +22,7 @@ public class GDXRoot extends Game {
     public void create() {
         batch = new SpriteBatch();
         levels = LevelLoader.loadAll();
-        setScreen(new LevelSelectScreen(this));
+        setScreen(new GameScreen(this, 0, true)); // the main menu
     }
 
     public Array<LevelData> getLevels() {
@@ -46,6 +47,11 @@ public class GDXRoot extends Game {
         pending = SELECTOR;
     }
 
+    /** Goes to the main menu. */
+    public void showMenu() {
+        pending = MENU;
+    }
+
     @Override
     public void render() {
         // Screens ask for a change from inside their own render, so the switch waits until it is over
@@ -53,6 +59,8 @@ public class GDXRoot extends Game {
             Screen old = getScreen();
             if (pending == SELECTOR) {
                 setScreen(new LevelSelectScreen(this));
+            } else if (pending == MENU) {
+                setScreen(new GameScreen(this, 0, true));
             } else {
                 lastLevel = pending;
                 setScreen(new GameScreen(this, pending));
