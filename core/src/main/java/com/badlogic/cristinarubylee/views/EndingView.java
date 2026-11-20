@@ -1,8 +1,8 @@
 package com.badlogic.cristinarubylee.views;
 
+import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -19,8 +19,7 @@ public class EndingView {
         if (alpha <= 0f) return;
 
         if (font == null) {
-            font = new BitmapFont(); // TODO: Switch font
-            font.getRegion().getTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            font = PixelFont.create();
         }
 
         Gdx.gl.glViewport(0, 0, bufferW, bufferH);

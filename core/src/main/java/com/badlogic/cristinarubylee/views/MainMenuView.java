@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.views;
 
 import com.badlogic.cristinarubylee.controllers.MenuController;
+import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
@@ -18,8 +19,8 @@ public class MainMenuView {
     private static final float BUTTON_GAP = 6f;
     private static final float TITLE_Y = 0.70f;
     private static final float BUTTONS_TOP_Y = 0.46f;
-    private static final float TITLE_SCALE = 4f;
-    private static final float BUTTON_SCALE = 2f;
+    private static final float TITLE_SCALE = 2f; // whole numbers only: the pixel font is 8 px tall
+    private static final float BUTTON_SCALE = 1f;
 
     private static final Color SELECTED = new Color(1f, 1f, 1f, 1f);
     private static final Color IDLE = new Color(0.65f, 0.65f, 0.65f, 1f);
@@ -61,8 +62,7 @@ public class MainMenuView {
         if (alpha <= 0f) return;
 
         if (font == null) {
-            font = new BitmapFont(); // TODO: Switch font
-            font.getRegion().getTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            font = PixelFont.create();
         }
 
         Gdx.gl.glViewport(0, 0, bufferW, bufferH);
@@ -85,7 +85,7 @@ public class MainMenuView {
             layout.setText(font, LABELS[i]);
             float textY = buttonY[i] + (BUTTON_H + layout.height) / 2f; // BitmapFont draws from the top of the text
             boolean isSelected = i == selected;
-            if (isSelected) drawText(batch, ">", buttonX[i] - 4f * BUTTON_SCALE - 4f, textY, SELECTED, alpha);
+            if (isSelected) drawText(batch, ">", buttonX[i] - 8f * BUTTON_SCALE - 2f, textY, SELECTED, alpha);
             drawText(batch, LABELS[i], buttonX[i] + 8f, textY, isSelected ? SELECTED : IDLE, alpha);
         }
         font.getData().setScale(1f);

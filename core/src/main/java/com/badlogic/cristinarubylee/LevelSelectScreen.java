@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee;
 
 import com.badlogic.cristinarubylee.util.Audio;
+import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
@@ -9,13 +10,15 @@ import com.badlogic.gdx.utils.ScreenUtils;
 
 public class LevelSelectScreen implements Screen {
     private final GDXRoot root;
-    private final BitmapFont font = new BitmapFont();
+    private static final float TEXT_SCALE = 3f; // whole numbers only: the pixel font is 8 px tall
+    private final BitmapFont font = PixelFont.create();
     private int selected;
     private int screenW, screenH;
 
     public LevelSelectScreen(GDXRoot root) {
         this.root = root;
         selected = root.getLastLevel();
+        font.getData().setScale(TEXT_SCALE);
     }
 
     @Override
@@ -30,7 +33,7 @@ public class LevelSelectScreen implements Screen {
         root.batch.getProjectionMatrix().setToOrtho2D(0, 0, screenW, screenH);
         root.batch.begin();
         for (int i = 0; i < count; i++) {
-            font.draw(root.batch, (i == selected ? "> " : "  ") + (i + 1), 40, screenH - 40 - i * 24);
+            font.draw(root.batch, (i == selected ? "> " : "  ") + (i + 1), 40, screenH - 40 - i * 36);
         }
         root.batch.end();
     }
