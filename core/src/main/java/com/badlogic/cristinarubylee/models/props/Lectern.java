@@ -124,8 +124,11 @@ public class Lectern extends Interactable {
 
     @Override
     public float getHeight() {
-        if (currentState == LecternState.HOLDING) {
-            return (lecternHeight + TABLET_FLOAT_PX + TABLET_BOB_PX) / Config.PIXELS_PER_UNIT;
+        if (currentState == LecternState.HOLDING) { // up to the top of the floating tablet
+            // The tablet is centred on the lectern's tile, but the foot point is the front corner of it
+            float centerAbove = (Room.worldY(getGridX(), getGridY()) - getFootWorldY()) * Config.PIXELS_PER_UNIT;
+            float tabletTop = centerAbove + lecternHeight + TABLET_FLOAT_PX + TABLET_BOB_PX + tabletSpin.getKeyFrame(0f).getRegionHeight() / 2f;
+            return tabletTop / Config.PIXELS_PER_UNIT;
         } else {
             return lecternHeight / Config.PIXELS_PER_UNIT;
         }

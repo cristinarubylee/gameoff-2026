@@ -10,10 +10,15 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 
 /** The popup that floats over whatever the player can interact with. Drawn into the world buffer, in every level. */
 public class InteractPopupView {
+    private static final float GAP = 0.1f; // world units between the top of the prop and the bottom of the key
+    private static final float CYCLE = 1.5f; // seconds between presses
+    private static final float PRESS = 0.3f; // seconds the key stays down
+
     private final Viewport viewport;
     private final Texture icon;
     private Interactable shown; // last target, kept while fading out
     private float alpha;
+    private float clock;
 
     public InteractPopupView(Viewport viewport, Texture icon) {
         this.viewport = viewport;
@@ -21,6 +26,7 @@ public class InteractPopupView {
     }
 
     public void render(SpriteBatch batch, Interactable target, float delta) {
+        clock += delta;
         if (target != null) shown = target;
 
         float goal = target != null ? 1f : 0f;
@@ -28,10 +34,12 @@ public class InteractPopupView {
         if (target == null && alpha < 0.01f) { alpha = 0f; shown = null; }
         if (shown == null) return;
 
-        float w = icon.getWidth() / Config.PIXELS_PER_UNIT;
-        float h = icon.getHeight() / Config.PIXELS_PER_UNIT;
-        float x = shown.getFootWorldX() - w / 2f;
-        float y = shown.getFootWorldY() + shown.getHeight() - shown.getOffset() + 0.6f;
+        float px = 1f / Config.PIXELS_PER_UNIT;
+        float w = icon.getWidth() * px;
+        float h = icon.getHeight() * px;
+        boolean down = (clock % CYCLE) < PRESS; // dips one pixel, as if pressed
+        float x = Math.round((shown.getFootWorldX() - w / 2f) / px) * px;
+        float y = Math.round((shown.getFootWorldY() + shown.getHeight() - shown.getOffset() + GAP - (down ? px : 0f)) / px) * px;
 
         batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
