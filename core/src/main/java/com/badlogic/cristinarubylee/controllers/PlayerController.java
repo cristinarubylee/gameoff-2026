@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.models.Player;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
@@ -9,8 +10,11 @@ public class PlayerController {
     private static final float SPEED = 0.5f;
     private static final float INV_SQRT2 = 0.70710678f;
 
+    private static final float STEP_SECONDS = 0.3f; // time between footsteps while walking (two frames of the walk animation)
+
     private final Player player;
     private final RoomController rooms;
+    private float stepTimer = STEP_SECONDS; // counts up while walking; a step sounds each time it passes STEP_SECONDS
 
     public PlayerController(Player player, RoomController rooms) {
         this.player = player;
@@ -30,6 +34,7 @@ public class PlayerController {
         }
         if (ix == 0 && iy == 0) {
             player.setState(Player.State.Idle);
+            stepTimer = STEP_SECONDS; // so the first step sounds as soon as walking starts
             return;
         }
         player.face(ix, iy);
@@ -52,5 +57,15 @@ public class PlayerController {
         player.setGrid(x, y);
 
         player.setState(moved ? Player.State.Walking : Player.State.Idle);
+
+        if (moved) {
+            stepTimer += delta;
+            if (stepTimer >= STEP_SECONDS) {
+                stepTimer -= STEP_SECONDS;
+                Audio.playVaried(Audio.STEP, 0.3f);
+            }
+        } else {
+            stepTimer = STEP_SECONDS; // pushing against a wall isn't walking
+        }
     }
 }

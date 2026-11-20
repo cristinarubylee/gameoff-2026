@@ -5,7 +5,9 @@ import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Spritesheet;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -29,6 +31,9 @@ public class Lectern extends Interactable {
     private LecternState currentState;
     public static final int RUNE_TOP = 1, RUNES = 12; // the rows of the lectern art that hold runes, counted from the top: RUNES rows from RUNE_TOP down
     public final Color[] runes = new Color[RUNES]; // the colour of each row of runes, set by PowerController
+    public static final int PIECES = 3; // the runes are in three separate pieces, which light up one after another from the bottom
+    // Bottom row of each rune piece, as an index into runes[] (lowest piece first)
+    private final int[] pieceBottoms;
     private final Texture runeTex; // the lectern's size, white where there is a rune
     public final Color halo = new Color(0f, 0f, 0f, 0f); // the light on the floor round it, set by PowerController; a is how strong
 
@@ -46,7 +51,48 @@ public class Lectern extends Interactable {
         this.lecternHeight = tex.getHeight();
         this.runeTex = runeTex;
         for (int i = 0; i < RUNES; i++) runes[i] = new Color(0.16f, 0.02f, 0.18f, 1f);
+        this.pieceBottoms = findPieceBottoms(runeTex);
         this.currentState = currentState;
+    }
+
+    /** The piece (0 is the lowest) whose bottom row is this rune row, or -1. */
+    public int pieceStartingAt(int runeIndex) {
+        for (int p = 0; p < PIECES; p++) if (pieceBottoms[p] == runeIndex) return p;
+        return -1;
+    }
+
+    /** Finds the bottom row of each piece from the rune mask, or splits the rows evenly if it can't. */
+    private static int[] findPieceBottoms(Texture mask) {
+        int[] even = new int[PIECES];
+        for (int p = 0; p < PIECES; p++) even[p] = RUNES - 1 - p * (RUNES / PIECES);
+        try {
+            TextureData data = mask.getTextureData();
+            if (!data.isPrepared()) data.prepare();
+            Pixmap pixmap = data.consumePixmap();
+            boolean[] has = new boolean[RUNES];
+            for (int i = 0; i < RUNES; i++) {
+                int row = RUNE_TOP + i;
+                if (row >= pixmap.getHeight()) continue;
+                for (int x = 0; x < pixmap.getWidth() && !has[i]; x++) {
+                    int pixel = pixmap.getPixel(x, row); // RGBA8888
+                    has[i] = (pixel >>> 24) > 127 && (pixel & 0xff) > 127; // bright red and some alpha: the mask is white where there is a rune
+                }
+            }
+            if (data.disposePixmap()) pixmap.dispose();
+            int[] bottoms = new int[RUNES];
+            int groups = 0;
+            for (int i = 0; i < RUNES; i++) if (has[i] && (i == RUNES - 1 || !has[i + 1])) bottoms[groups++] = i; // the last row of a group
+            if (groups == PIECES) {
+                int[] found = new int[PIECES];
+                for (int p = 0; p < PIECES; p++) found[p] = bottoms[PIECES - 1 - p]; // lowest group first
+                Gdx.app.log("Lectern", "rune pieces end at rows (lowest piece first): " + java.util.Arrays.toString(found));
+                return found;
+            }
+            Gdx.app.log("Lectern", "the rune mask has " + groups + " groups of rows, not " + PIECES + ": splitting the rows evenly");
+        } catch (RuntimeException e) {
+            Gdx.app.log("Lectern", "couldn't read the rune mask (" + e.getMessage() + "): splitting the rows evenly");
+        }
+        return even;
     }
 
     @Override

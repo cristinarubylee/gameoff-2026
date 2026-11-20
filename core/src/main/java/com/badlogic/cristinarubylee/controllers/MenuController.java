@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.controllers;
 
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.MathUtils;
@@ -11,6 +12,7 @@ public class MenuController {
 
     private static final float BLACK_FADE_SECONDS = 2f;
     private static final float FADE_OUT_SECONDS = 0.5f;
+    private static final float MUSIC_FADE_SECONDS = 2f; // the menu music fades out as the player leaves the menu
     private static final float PAN_SECONDS = 1.4f;
     private static final float WAKE_INPUT_DELAY = 0.3f;
 
@@ -40,6 +42,7 @@ public class MenuController {
 
         switch (phase) {
             case MENU -> {
+                int before = selected;
                 if (hovered >= 0) selected = hovered;
                 if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {
                     selected = (selected + BUTTON_COUNT - 1) % BUTTON_COUNT;
@@ -47,6 +50,7 @@ public class MenuController {
                 if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {
                     selected = (selected + 1) % BUTTON_COUNT;
                 }
+                if (selected != before) Audio.play(Audio.UI_MOVE);
                 if (clicked >= 0) {
                     selected = clicked;
                     press(selected);
@@ -64,6 +68,7 @@ public class MenuController {
                 // The player sleeps until any key or click
                 if (phaseTime >= WAKE_INPUT_DELAY && (Gdx.input.isKeyJustPressed(Input.Keys.ANY_KEY) || Gdx.input.justTouched())) {
                     setPhase(Phase.DONE);
+                    Audio.play(Audio.WAKE);
                     onWake.run();
                 }
             }
@@ -72,9 +77,16 @@ public class MenuController {
     }
 
     private void press(int button) {
+        Audio.play(Audio.UI_SELECT);
         switch (button) {
-            case START -> setPhase(Phase.FADING_OUT);
-            case LEVELS -> onLevels.run();
+            case START -> {
+                Audio.fadeOutMusic(MUSIC_FADE_SECONDS);
+                setPhase(Phase.FADING_OUT);
+            }
+            case LEVELS -> {
+                Audio.fadeOutMusic(MUSIC_FADE_SECONDS);
+                onLevels.run();
+            }
             case OPTIONS -> onOptions.run();
             default -> { }
         }

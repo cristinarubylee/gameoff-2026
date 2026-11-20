@@ -35,6 +35,7 @@ public class GameScreen implements Screen {
     private float camX, camY;
     private float lastPx, lastPy;
     private boolean cameraInitialized = false;
+    private boolean deviceWasOpen; // to play a sound when the shift device opens or closes
     private static final float CAM_OFFSET_Y = 14f / Config.PIXELS_PER_UNIT;
     private static final float CAM_PULL = 0.85f; // 0 = locked to room center, 1 = locked to the player
     private static final float CAM_SMOOTH = 3f; // higher = snappier, lower = floatier
@@ -182,21 +183,36 @@ public class GameScreen implements Screen {
 
         interactPopupView = new InteractPopupView(viewport, load("ui/interact_popup.png"));
         tutorialView = levelIndex != 0 ? null : new TutorialView(viewport, player, roomController, shiftDeviceView,
-            loadOptional("ui/open_device_popup.png"), loadOptional("ui/move_room_popup.png"), loadOptional("ui/close_device_popup.png"));
+            load("ui/open_device_popup.png"), load("ui/move_room_popup.png"), load("ui/close_device_popup.png"));
 
         if (menu) {
             // The player starts asleep. Without the image they simply start out idle.
             Texture sleep = loadOptional("player/sleep.png");
             if (sleep != null) player.setSleeping(new TextureRegion(sleep), loadOptional("ui/sleep_z.png"));
             levelTransitionController.skipIntro(); // the room is already in place behind the menu
+            Audio.playMusic(Audio.MENU_INTRO, Audio.MENU_LOOP, 0.6f, 2f);
             menuView = new MainMenuView(loadOptional("ui/title.png"), PAD);
-            menuController = new MenuController(root::showSelector, this::openOptions, player::wake);
+            menuController = new MenuController(root::showSelector, this::openOptions, this::wake);
         } else {
             menuView = null;
             menuController = null;
+            Audio.play(Audio.INTRO_RISE);
+            playGameMusic();
         }
 
         rebuildBuffers(baseW + 2 * PAD, baseH + 2 * PAD); // until the first resize() says otherwise
+    }
+
+    /** The player wakes up and the level music begins. */
+    private void wake() {
+        player.wake();
+        playGameMusic();
+    }
+
+    /** Every level starts the music again from the beginning. */
+    private void playGameMusic() {
+        Audio.stopMusic();
+        Audio.playMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP, 1f, 30f);
     }
 
     private void openOptions() {
@@ -210,12 +226,9 @@ public class GameScreen implements Screen {
         return t;
     }
 
-    /** Like load, but returns null (and logs) if the file isn't there yet, so a missing hint image doesn't crash the level. */
+    /** Like load, but returns null if the file isn't there. */
     private Texture loadOptional(String path) {
-        if (!Gdx.files.internal(path).exists()) {
-            Gdx.app.log("GameScreen", "missing optional texture " + path);
-            return null;
-        }
+        if (!Gdx.files.internal(path).exists()) return null;
         return load(path);
     }
 
@@ -307,9 +320,14 @@ public class GameScreen implements Screen {
         interactionController.update(playing && !inMenu);
 
         roomController.update(delta);
+        Audio.setListener(player.getGridX(), player.getGridY());
         powerController.update(delta);
         if (levelTransitionController.fadesRooms()) roomFader.update(delta); // once the room rises, the other rooms stay as they are
         shiftDeviceView.update(delta);
+        if (shiftDeviceView.isOpen() != deviceWasOpen) {
+            deviceWasOpen = shiftDeviceView.isOpen();
+            Audio.play(deviceWasOpen ? Audio.DEVICE_OPEN : Audio.DEVICE_CLOSE);
+        }
         levelTransitionController.update(delta);
 
         // The player is lifted with the room it stands in
@@ -566,6 +584,7 @@ public class GameScreen implements Screen {
 
     @Override
     public void dispose() {
+        Audio.stopLoops();
         // Destroy screen's assets here.
         worldFbo.dispose();
         overlayFbo.dispose();

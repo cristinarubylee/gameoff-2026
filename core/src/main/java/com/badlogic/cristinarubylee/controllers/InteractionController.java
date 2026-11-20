@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.controllers;
 
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
@@ -50,6 +51,7 @@ public class InteractionController {
             if (tx == px && ty == py) { tx = focused.getGridX(); ty = focused.getGridY(); }
             player.faceToward(tx, ty);
             pending = focused;
+            Audio.play(Audio.INTERACT); // as the animation starts, not when it ends
             player.setState(Player.State.Interact);
         }
     }

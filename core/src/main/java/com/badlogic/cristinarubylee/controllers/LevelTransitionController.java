@@ -2,6 +2,7 @@ package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.Rumble;
 import com.badlogic.cristinarubylee.util.TiltShiftFilter;
@@ -150,6 +151,7 @@ public class LevelTransitionController {
                 tiltShift.focusHalfHeight = MathUtils.lerp(baseFocusHalf, -tiltShift.falloff, b);
                 tiltShift.maxRadius = MathUtils.lerp(baseBlurRadius, MAX_BLUR_RADIUS, b);
                 if (phaseTime >= ANY_KEY_DELAY && (Gdx.input.isKeyJustPressed(Input.Keys.ANY_KEY) || Gdx.input.justTouched())) {
+                    Audio.play(Audio.UI_SELECT); // the press is registered
                     onFinished.run();
                 }
             }
@@ -178,5 +180,14 @@ public class LevelTransitionController {
     private void setPhase(Phase next) {
         phase = next;
         phaseTime = 0f;
+        switch (next) {
+            case ROOM_RUMBLING -> {
+                Audio.play(Audio.ROOM_RUMBLE);
+                Audio.fadeOutMusic(4f); // the music fades out as the level ends
+            }
+            case ROOM_RISING -> Audio.play(Audio.ROOM_RISE);
+            case TEXT -> Audio.play(Audio.LEVEL_COMPLETE);
+            default -> { }
+        }
     }
 }

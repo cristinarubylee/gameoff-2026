@@ -2,7 +2,9 @@ package com.badlogic.cristinarubylee;
 
 import com.badlogic.cristinarubylee.levels.LevelData;
 import com.badlogic.cristinarubylee.levels.LevelLoader;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
@@ -22,6 +24,7 @@ public class GDXRoot extends Game {
     public void create() {
         batch = new SpriteBatch();
         levels = LevelLoader.loadAll();
+        Audio.init();
         setScreen(new GameScreen(this, 0, true)); // the main menu
     }
 
@@ -68,7 +71,20 @@ public class GDXRoot extends Game {
             pending = NOTHING;
             if (old != null) old.dispose();
         }
+        Audio.update(Gdx.graphics.getDeltaTime());
         super.render();
+    }
+
+    @Override
+    public void pause() {
+        super.pause();
+        Audio.pause();
+    }
+
+    @Override
+    public void resume() {
+        super.resume();
+        Audio.resume();
     }
 
     @Override
@@ -76,5 +92,6 @@ public class GDXRoot extends Game {
         Screen screen = getScreen();
         super.dispose();
         if (screen != null) screen.dispose();
+        Audio.dispose();
     }
 }

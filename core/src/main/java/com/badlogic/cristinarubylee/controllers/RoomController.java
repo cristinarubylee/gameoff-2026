@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.models.props.Interactable;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.math.MathUtils;
@@ -264,6 +265,7 @@ public class RoomController {
         cells[index(gx, gy)] = null;
         cells[index(nx, ny)] = room;
         room.slideTo(nx, ny);
+        Audio.playAt(Audio.ROOM_SLIDE, nx, ny, 1f, 0.1f);
     }
 
     /** Moves the room at (gx, gy) one step by (dx, dy) without dragging. Returns false if it can't. */
@@ -276,7 +278,12 @@ public class RoomController {
     }
 
     public void update(float delta) {
-        for (int i = 0; i < rooms.size; i++) rooms.get(i).update(delta);
+        for (int i = 0; i < rooms.size; i++) {
+            Room r = rooms.get(i);
+            boolean wasSliding = r.isSliding();
+            r.update(delta);
+            if (wasSliding && !r.isSliding()) Audio.playAt(Audio.ROOM_LAND, r.getGridX(), r.getGridY(), 1f, 0.2f);
+        }
 
         if (carrier != null) {
             player.setGrid(carrier.getVisX() + carryOffX, carrier.getVisY() + carryOffY);

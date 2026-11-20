@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.views.ShiftDeviceView;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.GridPoint2;
@@ -174,6 +175,7 @@ public class ShiftController {
         view.clearPull();
         if (blocked || !dragStarted) {
             view.shakeAt(dragX, dragY, dirX, dirY); // no direction (a plain click) shakes sideways
+            Audio.play(Audio.BLOCKED);
             if (dragStarted) rooms.cancelDrag();
         } else {
             rooms.endDrag();
@@ -212,6 +214,7 @@ public class ShiftController {
         if (view.noRoomAt(cursorX, cursorY)) return;
         if (view.isLockedAt(cursorX, cursorY) || !rooms.startDrag(cursorX, cursorY)) {
             view.shakeAt(cursorX, cursorY, 0, 0);
+            Audio.play(Audio.BLOCKED);
             return;
         }
         keyboardGrab = true;
@@ -229,7 +232,10 @@ public class ShiftController {
                 pickY = dy;
             } else {
                 clearKeyboardPreview(); // going back, or an invalid direction, drops the earlier preview
-                if (!back) view.shakeAt(cursorX, cursorY, dx, dy);
+                if (!back) {
+                    view.shakeAt(cursorX, cursorY, dx, dy);
+                    Audio.play(Audio.BLOCKED);
+                }
             }
         }
         if (pressed(GRAB)) endKeyboardGrab(true);

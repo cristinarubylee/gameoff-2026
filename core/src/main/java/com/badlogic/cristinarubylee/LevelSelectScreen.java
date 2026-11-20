@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee;
 
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
@@ -20,10 +21,10 @@ public class LevelSelectScreen implements Screen {
     @Override
     public void render(float delta) {
         int count = root.getLevels().size;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.UP)) selected = (selected + count - 1) % count;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) selected = (selected + 1) % count;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) root.playLevel(selected);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) root.showMenu();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.UP)) { selected = (selected + count - 1) % count; Audio.play(Audio.UI_MOVE); }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN)) { selected = (selected + 1) % count; Audio.play(Audio.UI_MOVE); }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) { Audio.play(Audio.UI_SELECT); root.playLevel(selected); }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) { Audio.play(Audio.UI_BACK); root.showMenu(); }
 
         ScreenUtils.clear(0.08f, 0.08f, 0.06f, 1f);
         root.batch.getProjectionMatrix().setToOrtho2D(0, 0, screenW, screenH);
