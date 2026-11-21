@@ -15,13 +15,11 @@ import java.util.Arrays;
 public class PowerController {
     public static final int[] DX = {-1, 0, 1, 0}, DY = {0, 1, 0, -1}; // N, E, S, W as steps in grid x and y
     public static final float BLUE_SECONDS = 2.7f;
-    private static final float CLIMB_START = 0.6f; // the blue starts to climb the end lectern's runes once blue passes this (see runes())
 
     private static final float FRONT_SPEED = 0.38f, FLOW_SPEED = 0.15f; // grid units per second
     private static final float FADE_SECONDS = 1f; // a room's glow fades in or out over this long
     private static final float GATE_OPEN_SECONDS = 2.4f, DIM = 0.75f;
     private static final float HUM_VOLUME = 0.5f; // the hum, when standing in a room the power has reached
-    private static final float CHIME_VOLUME = 0.4f; // the chimes, when standing at the start lectern
     private static final float PULSE_SECONDS = 3f, PULSE_DEPTH = 0.3f; // the start lectern's halo and runes dip by this much and come back, once the power flows
     private static final float HUM_FADE_IN = 1.5f, HUM_FADE_OUT = 1.2f; // the hum grows out of the awakening sound, and fades as the end lectern goes blue
     public static final Color FLOW = new Color(0.86f, 0.88f, 0.62f, 1f); // the colour of the glow along the cable
@@ -110,10 +108,7 @@ public class PowerController {
             Audio.playAt(Audio.POWER_ARRIVE, endLectern.getGridX(), endLectern.getGridY(), 1f, 0.35f);
         }
         if (endLectern.getCurrentState() == Lectern.LecternState.POWERED && !reached) endLectern.setCurrentState(Lectern.LecternState.DORMANT);
-        float blueBefore = blue;
         if (used) blue = Math.min(1f, blue + delta / BLUE_SECONDS); // from the moment the tablet is placed
-        if (blueBefore < CLIMB_START && blue >= CLIMB_START) // the bottom rune turns blue: the climb begins, and the crescendo is timed to its 12 steps
-            Audio.playAt(Audio.RUNES_BLUE, endLectern.getGridX(), endLectern.getGridY(), 1f, 0.6f);
         time += delta;
         halos(delta);
         runes();
@@ -147,12 +142,9 @@ public class PowerController {
     /** Both loops are silent until the start lectern is awakened. The chimes come from that lectern; the hum is loud in and near rooms the power has reached. */
     private void sounds() {
         if (humVolume <= 0f) {
-            Audio.stopLoop(Audio.POWER_CHIME);
             Audio.stopLoop(Audio.POWER_HUM);
             return;
         }
-        Audio.startLoop(Audio.POWER_CHIME, 0f);
-        Audio.setLoopAt(Audio.POWER_CHIME, startLectern.getGridX(), startLectern.getGridY(), CHIME_VOLUME * humVolume);
 
         float loud = 0f, pan = 0f, sum = 0f;
         for (Room r : rooms.getRooms()) {

@@ -39,7 +39,7 @@ public class Player implements Drawable, Collidable {
     private Texture sleepZ;
 
     // Player hops awake!
-    private static final float HOP_SECONDS = 0.35f;
+    private static final float HOP_SECONDS = 0.4f;
     private static final float HOP_HEIGHT = 0.25f; // world units
     private float hopTime = HOP_SECONDS;
 

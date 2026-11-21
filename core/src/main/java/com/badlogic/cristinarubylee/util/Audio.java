@@ -24,17 +24,14 @@ public class Audio {
     public static final String ROOM_LAND = "room_land";
     public static final String POWER_AWAKEN = "power_awaken";
     public static final String POWER_HUM = "power_hum"; // loops in and near rooms the power has reached
-    public static final String POWER_CHIME = "power_chime"; // loops at the start lectern while the power flows
     public static final String POWER_ARRIVE = "power_arrive";
     public static final String GATE_OPEN = "gate_open";
     public static final String GATE_CLOSE = "gate_close";
     public static final String INTRO_RISE = "intro_rise";
     public static final String TABLET_PLACE = "tablet_place";
     public static final String POWER_ABSORBED = "power_absorbed";
-    public static final String RUNES_BLUE = "runes_blue";
     public static final String ROOM_RUMBLE = "room_rumble";
     public static final String ROOM_RISE = "room_rise";
-    public static final String LEVEL_COMPLETE = "level_complete";
     public static final String MENU_INTRO = "audio/music/main_menu_intro.ogg", MENU_LOOP = "audio/music/main_menu_loop.ogg";
     public static final String EXPLORING_INTRO = "audio/music/exploring_intro.ogg", EXPLORING_LOOP = "audio/music/exploring_loop.ogg";
 
@@ -55,8 +52,8 @@ public class Audio {
     public static void init() {
         String[] names = {
             UI_MOVE, UI_SELECT, UI_BACK, WAKE, STEP, INTERACT, DEVICE_OPEN, DEVICE_CLOSE, BLOCKED, ROOM_SLIDE, ROOM_LAND,
-            POWER_AWAKEN, POWER_HUM, POWER_CHIME, POWER_ARRIVE, GATE_OPEN, GATE_CLOSE, INTRO_RISE, TABLET_PLACE, POWER_ABSORBED, RUNES_BLUE,
-            ROOM_RUMBLE, ROOM_RISE, LEVEL_COMPLETE
+            POWER_AWAKEN, POWER_HUM, POWER_ARRIVE, GATE_OPEN, GATE_CLOSE, INTRO_RISE, TABLET_PLACE, POWER_ABSORBED,
+            ROOM_RUMBLE, ROOM_RISE
         };
         for (String name : names) sound(name);
         for (int i = 0; i < RUNE_PIECES; i++) sound(runePieceSound(i));

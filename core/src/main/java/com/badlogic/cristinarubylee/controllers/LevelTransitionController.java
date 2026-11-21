@@ -186,7 +186,6 @@ public class LevelTransitionController {
                 Audio.fadeOutMusic(4f); // the music fades out as the level ends
             }
             case ROOM_RISING -> Audio.play(Audio.ROOM_RISE);
-            case TEXT -> Audio.play(Audio.LEVEL_COMPLETE);
             default -> { }
         }
     }

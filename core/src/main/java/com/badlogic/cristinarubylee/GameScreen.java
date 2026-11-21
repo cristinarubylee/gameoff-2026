@@ -60,6 +60,7 @@ public class GameScreen implements Screen {
     private int visBufW; // width of the visible area in buffer pixels
     private int fboW, fboH; // current buffer size in pixels, including PAD on every side
     private int screenW, screenH; // window size in pixels
+    private float mouseBufX, mouseBufY; // the mouse in buffer pixels, y up
     private float scale = 1f; // window pixels per buffer pixel (usually fractional)
     private float blitX, blitY, blitW, blitH; // where the whole buffer lands on screen (x/y can be negative = cropped)
     private float visX, visY, visW, visH; // the part of it that is shown, on screen
@@ -87,7 +88,9 @@ public class GameScreen implements Screen {
     private final DebugView debugView;
     private final EndingView endingView;
     private final InteractPopupView interactPopupView;
-    private final TutorialView tutorialView; // null except in the first level, which is the tutorial
+    private final InventoryView inventoryView;
+    private final Inventory inventory = new Inventory();
+    private final TutorialView tutorialView; // Null except in the first level, which is the tutorial
 
     // Controllers
     private final RoomController roomController;
@@ -185,6 +188,9 @@ public class GameScreen implements Screen {
         tutorialView = levelIndex != 0 ? null : new TutorialView(viewport, player, roomController, shiftDeviceView,
             load("ui/open_device_popup.png"), load("ui/move_room_popup.png"), load("ui/close_device_popup.png"));
 
+        inventoryView = new InventoryView(inventory, load("ui/speech_box.png"));
+        startLectern.addTrigger(() -> inventory.add(Inventory.Item.TABLET)); // the device is in the bar once it has been picked up
+
         if (menu) {
             // The player starts asleep. Without the image they simply start out idle.
             Texture sleep = loadOptional("player/sleep.png");
@@ -212,7 +218,7 @@ public class GameScreen implements Screen {
     /** Every level starts the music again from the beginning. */
     private void playGameMusic() {
         Audio.stopMusic();
-        Audio.playMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP, 1f, 30f);
+        Audio.playMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP, 0.7f, 30f);
     }
 
     private void openOptions() {
@@ -290,6 +296,7 @@ public class GameScreen implements Screen {
 
         boolean deviceUnlocked = isDeviceUnlocked();
         if (!deviceUnlocked && shiftDeviceView.isOpen()) shiftDeviceView.toggle();
+        updateMouse();
         if (deviceUnlocked && levelTransitionController.isDeviceEnabled() && (Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.SHIFT_RIGHT))) {
             shiftDeviceView.toggle();
         }
@@ -430,6 +437,7 @@ public class GameScreen implements Screen {
         shiftDeviceView.render(player);
         if (menuView != null && inMenu) menuView.render(batch, fboW, fboH, menuController.getUiAlpha(), menuController.getSelected());
         endingView.render(batch, fboW, fboH, levelTransitionController.getTextAlpha());
+        inventoryView.render(batch, delta, fboW, fboH, PAD, visBufW, baseH, !inMenu && levelTransitionController.isPlaying(), mouseBufX, mouseBufY);
         uiFbo.end();
 
         // 4) Blit to the window, stretched by `scale`. Only the visible part is drawn: the padding around the buffer
@@ -496,6 +504,12 @@ public class GameScreen implements Screen {
             batch.setColor(Color.WHITE);
             batch.end();
         }
+    }
+
+    /** Works out where the mouse is, in buffer pixels. */
+    private void updateMouse() {
+        mouseBufX = (Gdx.input.getX() - blitX) / scale;
+        mouseBufY = fboH - (Gdx.input.getY() - (screenH - blitY - blitH)) / scale; // the window's y is measured from the top
     }
 
     /** Works out which menu button the mouse is on and lets the menu react. */
@@ -592,6 +606,7 @@ public class GameScreen implements Screen {
         tiltShift.dispose();
         pixelUpscale.dispose();
         endingView.dispose();
+        inventoryView.dispose();
         if (menuView != null) menuView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();
