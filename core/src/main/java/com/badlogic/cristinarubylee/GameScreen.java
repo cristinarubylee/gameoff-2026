@@ -66,8 +66,9 @@ public class GameScreen implements Screen {
     private float visX, visY, visW, visH; // the part of it that is shown, on screen
     private float cropV = 0f; // fraction of buffer height that is PAD, off each of the top and bottom
 
-    private final TiltShiftFilter tiltShift = new TiltShiftFilter();
-    private final PixelUpscaleFilter pixelUpscale = new PixelUpscaleFilter();
+    // Shared by every screen and made at start-up (see Assets): do not dispose them here
+    private final TiltShiftFilter tiltShift = Assets.tiltShift();
+    private final PixelUpscaleFilter pixelUpscale = Assets.pixelUpscale();
 
     private static final int DEBUG_KEY = Input.Keys.PERIOD;
 
@@ -75,8 +76,7 @@ public class GameScreen implements Screen {
     private final int levelIndex;
     private final LevelData level;
     private final int rows, cols;
-    private final Array<Texture> textures = new Array<>(); // everything this screen loaded, disposed with it
-    private Texture black; // 1x1, stretched over the window to fade the screen in from black
+    private final Texture black = Assets.black(); // 1x1, stretched over the window to fade the screen in from black
 
     // Models
     private final Player player;
@@ -175,12 +175,7 @@ public class GameScreen implements Screen {
         shiftController = new ShiftController(roomController, shiftDeviceView);
 
         endingView = new EndingView();
-        Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixel.setColor(Color.WHITE);
-        pixel.fill();
-        black = new Texture(pixel);
-        textures.add(black);
-        pixel.dispose();
+        tiltShift.resetDefaults(); // the filter is shared, and the last level may have left it mid-fade
         levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
         endLectern.addTrigger(this::beginEnding);
 
@@ -225,17 +220,14 @@ public class GameScreen implements Screen {
         Gdx.app.log("GameScreen", "Options pressed: there is no options screen yet");
     }
 
-    /** Loads a texture that is disposed along with this screen. */
+    /** A shared texture (loaded at start-up, or the first time it is asked for). It lives as long as the game, so it is not disposed with this screen. */
     private Texture load(String path) {
-        Texture t = new Texture(path);
-        textures.add(t);
-        return t;
+        return Assets.texture(path);
     }
 
     /** Like load, but returns null if the file isn't there. */
     private Texture loadOptional(String path) {
-        if (!Gdx.files.internal(path).exists()) return null;
-        return load(path);
+        return Assets.textureOrNull(path);
     }
 
     private HashMap<String, Spritesheet> getStringSpritesheetHashMap() {
@@ -603,13 +595,10 @@ public class GameScreen implements Screen {
         worldFbo.dispose();
         overlayFbo.dispose();
         uiFbo.dispose();
-        tiltShift.dispose();
-        pixelUpscale.dispose();
         endingView.dispose();
         inventoryView.dispose();
         if (menuView != null) menuView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();
-        for (Texture t : textures) t.dispose();
     }
 }

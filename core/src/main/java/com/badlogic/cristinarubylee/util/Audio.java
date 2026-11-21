@@ -44,6 +44,7 @@ public class Audio {
     private static final ObjectMap<String, Long> loops = new ObjectMap<>(); // playing loops and their ids
     private static final ObjectMap<String, Long> lastPlayed = new ObjectMap<>();
     private static Music music, next; // next is the loop waiting for the intro to finish
+    private static final ObjectMap<String, Music> preloaded = new ObjectMap<>(); // opened but not playing; playMusic takes one when it asks for that path
     private static String musicPath;
     private static float musicVolume, musicFade = 1f, fadeStep; // musicFade is 0 to 1 (the volume follows its square, so a fade starts very slowly); fadeStep is how fast it changes per second: above 0 fading in, below 0 fading out
     private static float listenerX, listenerY;
@@ -188,7 +189,18 @@ public class Audio {
         music.play();
     }
 
+    /** Opens music now so that starting it later doesn't have to. Each file is used once: the next time it is played it is opened again. */
+    public static void preloadMusic(String... paths) {
+        for (String path : paths) {
+            if (preloaded.containsKey(path)) continue;
+            FileHandle file = Gdx.files.internal(path);
+            if (file.exists()) preloaded.put(path, Gdx.audio.newMusic(file));
+        }
+    }
+
     private static Music openMusic(String path) {
+        Music ready = preloaded.remove(path);
+        if (ready != null) return ready;
         FileHandle file = Gdx.files.internal(path);
         if (file.exists()) return Gdx.audio.newMusic(file);
         Gdx.app.log("Audio", "missing music " + path);
@@ -238,5 +250,7 @@ public class Audio {
         sounds.clear();
         lastPlayed.clear();
         stopMusic();
+        for (Music m : preloaded.values()) m.dispose();
+        preloaded.clear();
     }
 }

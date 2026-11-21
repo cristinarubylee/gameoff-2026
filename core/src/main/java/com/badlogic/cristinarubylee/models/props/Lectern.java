@@ -85,10 +85,8 @@ public class Lectern extends Interactable {
             if (groups == PIECES) {
                 int[] found = new int[PIECES];
                 for (int p = 0; p < PIECES; p++) found[p] = bottoms[PIECES - 1 - p]; // lowest group first
-                Gdx.app.log("Lectern", "rune pieces end at rows (lowest piece first): " + java.util.Arrays.toString(found));
-                return found;
+               return found;
             }
-            Gdx.app.log("Lectern", "the rune mask has " + groups + " groups of rows, not " + PIECES + ": splitting the rows evenly");
         } catch (RuntimeException e) {
             Gdx.app.log("Lectern", "couldn't read the rune mask (" + e.getMessage() + "): splitting the rows evenly");
         }

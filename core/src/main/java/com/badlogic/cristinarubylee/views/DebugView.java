@@ -5,6 +5,7 @@ import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.models.props.Interactable;
 import com.badlogic.cristinarubylee.traits.Collidable;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -21,7 +22,7 @@ public class DebugView {
     private static final float CROSS = 0.1f; // half size of the marker crosses, in world units
 
     private final Viewport viewport;
-    private final ShapeRenderer sr = new ShapeRenderer();
+    private final ShapeRenderer sr = new ShapeRenderer(5000, Assets.shapeShader());
     private boolean enabled = false;
 
     public DebugView(Viewport viewport) {

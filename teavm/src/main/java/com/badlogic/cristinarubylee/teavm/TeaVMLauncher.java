@@ -16,8 +16,9 @@ public class TeaVMLauncher {
         //// If width and height are both 0, then the app will use all available space.
         config.width = 0;
         config.height = 0;
-        config.preloadListener = assetLoader -> assetLoader.loadScript("freetype.js");
+//        config.preloadListener = assetLoader -> assetLoader.loadScript("freetype.js");
 
-        new WebApplication(new GDXRoot(), config);
+        GDXRoot game = new GDXRoot();
+        new WebApplication(game, new BootPreloadListener(game), config);
     }
 }

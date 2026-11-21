@@ -2,12 +2,16 @@ package com.badlogic.cristinarubylee;
 
 import com.badlogic.cristinarubylee.levels.LevelData;
 import com.badlogic.cristinarubylee.levels.LevelLoader;
+import com.badlogic.cristinarubylee.models.Inventory;
+import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.Audio;
+import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Queue;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class GDXRoot extends Game {
@@ -20,11 +24,70 @@ public class GDXRoot extends Game {
     private int lastLevel = 0; // the level the selector highlights
     private int pending = NOTHING; // screen change asked for during a frame, done before the next one
 
+    // Start-up work, in small steps. The web launcher runs them behind the TeaVM loading screen (BootPreloadListener
+    // calls runBootStep); create() does whatever is left, so the game also starts without that listener, just with a pause.
+    private final Queue<Runnable> startup = new Queue<>();
+    private int startupTotal = -1; // -1: the steps have not been queued yet
+
+    private int needAssets; // how many steps at the end of the queue need the downloaded assets (the ones before them don't)
+
+    private void queueBoot() {
+        if (startupTotal >= 0) return;
+        // First the steps that need no files, only GL. A launcher can run these while the assets are still downloading.
+        startup.addLast(() -> { if (batch == null) batch = new SpriteBatch(); });
+        startup.addLast(Assets::tiltShift);
+        startup.addLast(Assets::pixelUpscale);
+        startup.addLast(Assets::shapeShader);
+        startup.addLast(Assets::black);
+        startup.addLast(() -> Assets.warmUp(batch)); // draws through every shader so the driver compiles them now
+        int independent = startup.size;
+        // Then the steps that read files, shared by every screen (see Assets) so levels open without a pause
+        startup.addLast(() -> levels = LevelLoader.loadAll());
+        startup.addLast(Audio::init);
+        for (String path : Assets.FILEPATHS) startup.addLast(() -> Assets.texture(path));
+        for (Inventory.Item item : Inventory.Item.values()) startup.addLast(() -> Assets.texture(item.iconPath));
+        startup.addLast(() -> PixelFont.create().dispose()); // loads the font's page into Assets
+        startup.addLast(() -> Audio.preloadMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP)); // for when the player wakes
+        startupTotal = startup.size;
+        needAssets = startupTotal - independent;
+    }
+
+    /**
+     * True while steps are left that can run now. Before the assets have downloaded (assetsReady false) only the steps
+     * that need no files count.
+     */
+    public boolean bootPending(boolean assetsReady) {
+        queueBoot();
+        return startup.size > (assetsReady ? 0 : needAssets);
+    }
+
+    /** True while any start-up step is left. */
+    public boolean bootPending() {
+        return bootPending(true);
+    }
+
+    /**
+     * Runs the next start-up step if it can run now (see bootPending). They need libGDX to be running. A launcher can call
+     * this from its own loading screen until nothing is pending; otherwise create() and render() do the work.
+     */
+    public void runBootStep(boolean assetsReady) {
+        if (!bootPending(assetsReady)) return;
+        int step = startupTotal - startup.size + 1;
+        Runnable r = startup.removeFirst();
+        try {
+            r.run();
+        } catch (Throwable e) {
+            // An exception here would stop the loading screen's render loop and freeze it, so log it and carry on.
+            // Look for "Boot step N failed" in the browser console: N counts from 1 in the order of queueBoot().
+            Gdx.app.error("Boot", "Boot step " + step + " of " + startupTotal + " failed", e);
+        }
+    }
+
     @Override
     public void create() {
-        batch = new SpriteBatch();
-        levels = LevelLoader.loadAll();
-        Audio.init();
+        queueBoot();
+        if (batch == null) batch = new SpriteBatch();
+        while (bootPending()) runBootStep(true); // normally the loading screen already did all of it
         setScreen(new GameScreen(this, 0, true)); // the main menu
     }
 
@@ -93,5 +156,6 @@ public class GDXRoot extends Game {
         super.dispose();
         if (screen != null) screen.dispose();
         Audio.dispose();
+        Assets.dispose();
     }
 }

@@ -5,12 +5,14 @@ import com.badlogic.gdx.utils.GdxRuntimeException;
 
 
 public class TiltShiftFilter {
+    private static final float DEFAULT_FOCUS_HALF_HEIGHT = 0.08f, DEFAULT_FALLOFF = 0.3f, DEFAULT_MAX_RADIUS = 5f;
+
     /** Half the height of the fully sharp band, as a fraction of the screen height (0 - 0.5). */
-    public float focusHalfHeight = 0.08f;
+    public float focusHalfHeight = DEFAULT_FOCUS_HALF_HEIGHT;
     /** How far (as a fraction of screen height) it takes to go from sharp to full blur. */
-    public float falloff = 0.3f;
+    public float falloff = DEFAULT_FALLOFF;
     /** Blur radius at full blur, in buffer texels (sprite pixels). */
-    public float maxRadius = 5f;
+    public float maxRadius = DEFAULT_MAX_RADIUS;
 
     private final ShaderProgram shader;
 
@@ -80,6 +82,13 @@ public class TiltShiftFilter {
 
     public ShaderProgram getShader() {
         return shader;
+    }
+
+    /** The filter is shared by every screen, so each one starts from the same settings (a level can leave it mid-fade). */
+    public void resetDefaults() {
+        focusHalfHeight = DEFAULT_FOCUS_HALF_HEIGHT;
+        falloff = DEFAULT_FALLOFF;
+        maxRadius = DEFAULT_MAX_RADIUS;
     }
 
     /**

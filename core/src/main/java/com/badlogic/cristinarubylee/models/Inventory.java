@@ -5,7 +5,7 @@ import com.badlogic.gdx.utils.Array;
 public class Inventory {
     // Items will always be unique (no more than one of each type in inventory)
     public enum Item {
-        TABLET("A cryptic device", "Press SHIFT to view", "ui/icon_tablet.png");
+        TABLET("A mysterious tablet", "Press SHIFT to view", "ui/icon_tablet.png");
 
         public final String name, description, iconPath;
 

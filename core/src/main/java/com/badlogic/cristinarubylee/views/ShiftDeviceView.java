@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.controllers.PowerController;
 import com.badlogic.cristinarubylee.controllers.RoomController;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
+import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -57,7 +58,7 @@ public class ShiftDeviceView {
 
     private final OrthographicCamera camera = new OrthographicCamera();
     private final Viewport viewport = new FitViewport(Config.WORLD_WIDTH, Config.WORLD_HEIGHT, camera);
-    private final ShapeRenderer shapes = new ShapeRenderer();
+    private final ShapeRenderer shapes = new ShapeRenderer(5000, Assets.shapeShader());
     private final RoomController rooms;
     private final PowerController power; // where the power has got to, drawn along the connectors
     private final Vector2 tmp = new Vector2();

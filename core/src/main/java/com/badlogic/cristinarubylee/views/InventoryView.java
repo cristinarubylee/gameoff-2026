@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.views;
 
 import com.badlogic.cristinarubylee.models.Inventory;
+import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -42,7 +43,7 @@ public class InventoryView {
     public InventoryView(Inventory inventory, Texture boxTexture) {
         items = inventory.getItems();
         for (Inventory.Item item : Inventory.Item.values()) {
-            Texture icon = new Texture(item.iconPath);
+            Texture icon = Assets.texture(item.iconPath); // shared, so not disposed here
             icon.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
             icons.put(item, icon);
         }
@@ -138,6 +139,5 @@ public class InventoryView {
 
     public void dispose() {
         font.dispose();
-        for (Texture icon : icons.values()) icon.dispose();
     }
 }
