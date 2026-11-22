@@ -1,0 +1,19 @@
+[level_start]
+Hello? ...Is anyone there? {pause=2}
+I must have fallen asleep. {unlock}
+
+[device_picked_up]
+This seems important.
+I think I can take a closer look by pressing *SHIFT*. {hold=5}
+
+[device_opened]
+It's a map.
+These tiles look loose.
+I wonder if I can *drag* one. {hold=5}
+
+[room_moved]
+The room moved with it!
+I think I can press *SHIFT* again to close the tablet. {hold=6}
+
+[device_closed after=room_moved]
+Let's use the tablet to find a way out.

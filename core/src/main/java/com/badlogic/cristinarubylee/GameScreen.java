@@ -90,7 +90,10 @@ public class GameScreen implements Screen {
     private final InteractPopupView interactPopupView;
     private final InventoryView inventoryView;
     private final Inventory inventory = new Inventory();
-    private final TutorialView tutorialView; // Null except in the first level, which is the tutorial
+    private final SpeechController speech; // what the player says in this level
+    private final SpeechBubbleView speechView;
+    private boolean speechActive; // the player is allowed to talk right now
+    private int speechMoves; // rooms moved so far, to tell the speech when a new one has
 
     // Controllers
     private final RoomController roomController;
@@ -189,11 +192,14 @@ public class GameScreen implements Screen {
         endLectern.addTrigger(this::beginEnding);
 
         interactPopupView = new InteractPopupView(viewport, load("ui/interact_popup.png"));
-        tutorialView = levelIndex != 0 ? null : new TutorialView(viewport, player, roomController, shiftDeviceView,
-            load("ui/open_device_popup.png"), load("ui/move_room_popup.png"), load("ui/close_device_popup.png"));
+        speech = new SpeechController("speech/level_" + (levelIndex + 1) + ".txt");
+        speechView = new SpeechBubbleView(viewport, player, speech, load("ui/speech_box.png"), load("ui/speech_tail.png"));
 
         inventoryView = new InventoryView(inventory, load("ui/speech_box.png"));
-        startLectern.addTrigger(() -> inventory.add(Inventory.Item.TABLET)); // the device is in the bar once it has been picked up
+        startLectern.addTrigger(() -> {
+            inventory.add(Inventory.Item.TABLET); // the device is in the bar once it has been picked up
+            speech.trigger("device_picked_up");
+        });
 
         if (menu) {
             // The player starts asleep. Without the image they simply start out idle.
@@ -319,10 +325,10 @@ public class GameScreen implements Screen {
         }
 
         shiftController.update();
-        if (tutorialView != null) tutorialView.update(deviceUnlocked && levelTransitionController.isDeviceEnabled());
+        updateSpeech(delta, inMenu);
 
         boolean playing = levelTransitionController.isPlaying();
-        boolean canWalk = playing && !inMenu && !roomController.isBusy();
+        boolean canWalk = playing && !inMenu && speech.canMove() && !roomController.isBusy();
         playerController.update(delta, canWalk);
 
         interactionController.update(playing && !inMenu);
@@ -335,6 +341,7 @@ public class GameScreen implements Screen {
         if (shiftDeviceView.isOpen() != deviceWasOpen) {
             deviceWasOpen = shiftDeviceView.isOpen();
             Audio.play(deviceWasOpen ? Audio.DEVICE_OPEN : Audio.DEVICE_CLOSE);
+            speech.trigger(deviceWasOpen ? "device_opened" : "device_closed");
         }
         levelTransitionController.update(delta);
 
@@ -429,7 +436,7 @@ public class GameScreen implements Screen {
         ScreenUtils.clear(0, 0, 0, 0);
         Gdx.gl.glViewport(0, 0, fboW, fboH);
         interactPopupView.render(batch, interactionController.getPrompted(), delta);
-        if (tutorialView != null) tutorialView.render(batch, delta);
+        speechView.render(batch, delta, speechActive);
         overlayFbo.end();
 
         // 3) Shift device into its own buffer, on a transparent background.
@@ -511,6 +518,20 @@ public class GameScreen implements Screen {
     private void updateMouse() {
         mouseBufX = (Gdx.input.getX() - blitX) / scale;
         mouseBufY = fboH - (Gdx.input.getY() - (screenH - blitY - blitH)) / scale; // the window's y is measured from the top
+    }
+
+    /** Tells the speech what has happened and lets it run. The script decides what the player says (assets/speech). */
+    private void updateSpeech(float delta, boolean inMenu) {
+        speechActive = !inMenu && levelTransitionController.isPlaying();
+        if (!speechActive) return;
+        speech.trigger("level_start"); // does nothing after the first time
+        if (roomController.getMoveCount() != speechMoves) {
+            speechMoves = roomController.getMoveCount();
+            speech.trigger("room_moved");
+        }
+        boolean click = !shiftDeviceView.isOpen() && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if (click || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) speech.skip(); // a click or Enter hurries the player along
+        speech.update(delta);
     }
 
     /** Works out which menu button the mouse is on and lets the menu react. */
@@ -606,6 +627,7 @@ public class GameScreen implements Screen {
         uiFbo.dispose();
         endingView.dispose();
         inventoryView.dispose();
+        speechView.dispose();
         if (menuView != null) menuView.dispose();
         debugView.dispose();
         shiftDeviceView.dispose();

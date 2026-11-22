@@ -24,8 +24,7 @@ public final class Assets {
         "room/floor.png", "room/left_gate.png", "room/right_gate.png", "room/left_circle_door.png", "room/right_circle_door.png",
         "room/props/lectern.png", "room/props/tablet.png", "room/props/lectern_runes.png", "room/props/key_circle.png", "room/props/rotator.png",
         "room/glow_halo.png", "room/glow_strip.png", "room/glow_cap.png",
-        "ui/interact_popup.png", "ui/open_device_popup.png", "ui/move_room_popup.png", "ui/close_device_popup.png",
-        "ui/speech_box.png", "ui/sleep_z.png"
+        "ui/interact_popup.png", "ui/speech_box.png", "ui/speech_tail.png", "ui/sleep_z.png"
     };
 
     private static final ObjectMap<String, Texture> textures = new ObjectMap<>(); // a null value means the file is missing

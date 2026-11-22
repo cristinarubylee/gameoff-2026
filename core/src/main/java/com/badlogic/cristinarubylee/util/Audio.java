@@ -33,6 +33,8 @@ public class Audio {
     public static final String ROOM_RUMBLE = "room_rumble";
     public static final String ROOM_RISE = "room_rise";
     public static final String ROTATOR_TURN = "rotator_turn";
+    public static final String SPEECH_TYPE = "type_speech"; // one letter of a speech bubble (see Typewriter)
+    public static final String TITLE_TYPE = "type_title"; // one letter of the level title
 
     public static final String MENU_INTRO = "audio/music/main_menu_intro.ogg", MENU_LOOP = "audio/music/main_menu_loop.ogg";
     public static final String EXPLORING_INTRO = "audio/music/exploring_intro.ogg", EXPLORING_LOOP = "audio/music/exploring_loop.ogg";
@@ -56,7 +58,7 @@ public class Audio {
         String[] names = {
             UI_MOVE, UI_SELECT, UI_BACK, WAKE, STEP, INTERACT, DEVICE_OPEN, DEVICE_CLOSE, BLOCKED, ROOM_SLIDE, ROOM_LAND,
             POWER_AWAKEN, POWER_HUM, POWER_ARRIVE, GATE_OPEN, GATE_CLOSE, INTRO_RISE, TABLET_PLACE, POWER_ABSORBED,
-            ROOM_RUMBLE, ROOM_RISE, ROTATOR_TURN
+            ROOM_RUMBLE, ROOM_RISE, ROTATOR_TURN, SPEECH_TYPE, TITLE_TYPE
         };
         for (String name : names) sound(name);
         for (int i = 0; i < RUNE_PIECES; i++) sound(runePieceSound(i));
