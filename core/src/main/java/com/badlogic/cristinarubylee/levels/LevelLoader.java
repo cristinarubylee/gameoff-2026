@@ -100,6 +100,7 @@ public final class LevelLoader {
                 String type = p.getString("type", "");
                 if (type.isEmpty()) throw error(source, "a prop has no 'type'");
                 if (type.equals("lectern")) throw error(source, "lecterns are not props: start and end rooms get theirs automatically");
+                if (!type.equals("key") && !type.equals("rotator")) throw error(source, "unknown prop type '" + type + "' (use key or rotator)");
                 String where = "prop '" + type + "'";
                 int[] room = pair(source, where, p, "room");
                 int[] tile = pair(source, where, p, "tile");

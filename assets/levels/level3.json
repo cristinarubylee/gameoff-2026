@@ -1,10 +1,11 @@
 {
-  "size": [7, 7],
+  "size": [1, 3],
   "rooms": [
-    { "at": [0, 0], "type": "start", "connectors": "e" },
-    { "at": [0, 1], "connectors": "ew", "wallY": "gate" },
-    { "at": [0, 2], "type": "end", "connectors": "w", "wallY": "gate" },
-    { "at": [1, 1], "type": "unmovable" }
+    { "at": [0, 0], "type": "start",   "wallX": "doorway", "wallY": "doorway", "connectors": "e" },
+    { "at": [0, 1], "type": "default", "wallX": "doorway", "wallY": "doorway", "connectors": "ns" },
+    { "at": [0, 2], "type": "end",     "wallX": "doorway", "wallY": "doorway", "connectors": "w" }
   ],
-  "props": []
+  "props": [
+    { "type": "rotator", "room": [0, 1], "tile": [1, 1] }
+  ]
 }

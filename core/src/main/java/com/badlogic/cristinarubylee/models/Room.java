@@ -391,6 +391,12 @@ public class Room {
         return connectors[dir];
     }
 
+    public void rotateConnectors() {
+        Connector[] turned = new Connector[4];
+        for (int d = 0; d < 4; d++) turned[(d + 1) % 4] = connectors[d];
+        System.arraycopy(turned, 0, connectors, 0, 4);
+    }
+
     public static class Connector {
         private boolean linked;
         private boolean flowingInward;

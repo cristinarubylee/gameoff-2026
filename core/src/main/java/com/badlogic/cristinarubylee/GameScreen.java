@@ -173,6 +173,7 @@ public class GameScreen implements Screen {
         for (LevelData.Prop p : level.props) {
             Room room = roomController.get(p.roomX, p.roomY);
             if (p.type.equals("key")) room.add(new Key(p.tileX, p.tileY, load("room/props/key_" + p.key.shape + ".png"), p.key, inventory));
+            else if (p.type.equals("rotator")) room.add(new Rotator(p.tileX, p.tileY, new Spritesheet(load("room/props/rotator.png"), 1, 4, 0f)));
         }
         interactionController = new InteractionController(roomController, player);
 
