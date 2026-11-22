@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.levels;
 
+import com.badlogic.cristinarubylee.models.props.Key;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.utils.Array;
 
@@ -10,12 +11,15 @@ public class LevelData {
     public static class RoomDef {
         public final Room.RoomType type;
         public final Room.WallState wallX, wallY;
+        public final Key.KeyType keyX, keyY; // the key a keyed door takes, null for any other wall
         private final boolean[] connectors;
 
-        public RoomDef(Room.RoomType type, Room.WallState wallX, Room.WallState wallY, boolean[] connectors) {
+        public RoomDef(Room.RoomType type, Room.WallState wallX, Room.WallState wallY, Key.KeyType keyX, Key.KeyType keyY, boolean[] connectors) {
             this.type = type;
             this.wallX = wallX;
             this.wallY = wallY;
+            this.keyX = keyX;
+            this.keyY = keyY;
             this.connectors = connectors.clone();
         }
 
@@ -30,14 +34,16 @@ public class LevelData {
         }
     }
 
-    /** A prop to place: its type, the room it goes in, and the tile of that room. */
+    /** A prop to place: its type, the room it goes in, and the tile of that room. A key also says which shape it is. */
     public static class Prop {
         public final String type;
+        public final Key.KeyType key;
         public final int roomX, roomY;
         public final int tileX, tileY;
 
-        public Prop(String type, int roomX, int roomY, int tileX, int tileY) {
+        public Prop(String type, Key.KeyType key, int roomX, int roomY, int tileX, int tileY) {
             this.type = type;
+            this.key = key;
             this.roomX = roomX;
             this.roomY = roomY;
             this.tileX = tileX;

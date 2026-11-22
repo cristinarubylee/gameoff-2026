@@ -41,7 +41,7 @@ public abstract class Interactable implements Drawable, Collidable {
         this.halfW = width / Room.TILES / 2f;
         this.halfH = height / Room.TILES / 2f;
         this.spriteOffsetPx = spriteOffsetPx;
-        this.height = (tex.getHeight() / 2f) / Config.PIXELS_PER_UNIT;
+        this.height = tex == null ? 0f : tex.getHeight() / Config.PIXELS_PER_UNIT; // a prop with no art of its own overrides how it is drawn and placed
     }
 
     /** Called by Room.add. Nothing else should need it. */

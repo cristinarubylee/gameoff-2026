@@ -1,11 +1,14 @@
 package com.badlogic.cristinarubylee.levels;
 
+import com.badlogic.cristinarubylee.models.props.Key;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.SerializationException;
+
+import java.util.Arrays;
 
 public final class LevelLoader {
     private static final String DIR = "levels/";
@@ -56,9 +59,11 @@ public final class LevelLoader {
             Room.RoomType type = roomType(source, where, r.getString("type", "default"));
             Room.WallState wallX = wall(source, where, "wallX", r.getString("wallX", "doorway"));
             Room.WallState wallY = wall(source, where, "wallY", r.getString("wallY", "doorway"));
+            Key.KeyType keyX = doorKey(source, where, "wallXKey", wallX, r.getString("wallXKey", ""));
+            Key.KeyType keyY = doorKey(source, where, "wallYKey", wallY, r.getString("wallYKey", ""));
             boolean[] connectors = connectors(source, where, r.getString("connectors", ""));
 
-            placed.add(new Placed(at[0], at[1], new LevelData.RoomDef(type, wallX, wallY, connectors)));
+            placed.add(new Placed(at[0], at[1], new LevelData.RoomDef(type, wallX, wallY, keyX, keyY, connectors)));
         }
 
         LevelData.RoomDef[][] cells = new LevelData.RoomDef[rows][cols];
@@ -102,7 +107,14 @@ public final class LevelLoader {
                 if (tile[0] < 0 || tile[0] >= Room.TILES || tile[1] < 0 || tile[1] >= Room.TILES) {
                     throw error(source, where + ": 'tile' values must be 0 to " + (Room.TILES - 1));
                 }
-                props.add(new LevelData.Prop(type, room[0], room[1], tile[0], tile[1]));
+                Key.KeyType key = type.equals("key") ? keyType(source, where, "key", p.getString("key", "")) : null;
+                props.add(new LevelData.Prop(type, key, room[0], room[1], tile[0], tile[1]));
+            }
+        }
+
+        for (Placed p : placed) { // a level with a door and no key for it could not be finished
+            for (Key.KeyType k : new Key.KeyType[]{p.def().keyX, p.def().keyY}) {
+                if (k != null && !hasKey(props, k)) throw error(source, "room " + p.x() + " " + p.y() + " has a " + k.shape + " door, but there is no " + k.shape + " key");
             }
         }
 
@@ -132,8 +144,26 @@ public final class LevelLoader {
             case "none" -> Room.WallState.NONE;
             case "doorway" -> Room.WallState.DOORWAY;
             case "gate" -> Room.WallState.GATE;
-            default -> throw error(source, where + ": unknown " + key + " '" + s + "' (use none, doorway or gate)");
+            case "keyed_door" -> Room.WallState.KEYED_DOOR;
+            default -> throw error(source, where + ": unknown " + key + " '" + s + "' (use none, doorway, gate or keyed_door)");
         };
+    }
+
+    /** The key a keyed door takes: every keyed door must say which, and no other wall may. */
+    private static Key.KeyType doorKey(String source, String where, String key, Room.WallState wall, String s) {
+        if (wall == Room.WallState.KEYED_DOOR) return keyType(source, where, key, s);
+        if (!s.isEmpty()) throw error(source, where + ": '" + key + "' only goes with a keyed_door");
+        return null;
+    }
+
+    private static Key.KeyType keyType(String source, String where, String key, String s) {
+        for (Key.KeyType k : Key.KeyType.values()) if (k.shape.equals(s.toLowerCase())) return k;
+        throw error(source, where + ": unknown " + key + " '" + s + "' (use " + Arrays.toString(Key.KeyType.values()).toLowerCase() + ")");
+    }
+
+    private static boolean hasKey(Array<LevelData.Prop> props, Key.KeyType key) {
+        for (LevelData.Prop p : props) if (p.key == key) return true;
+        return false;
     }
 
     private static boolean[] connectors(String source, String where, String s) {

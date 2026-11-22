@@ -131,7 +131,12 @@ public class GameScreen implements Screen {
         Texture[][] walls = new Texture[][]{{load("room/walls_0_0.png"), load("room/walls_0_1.png")}, {load("room/walls_1_0.png"), load("room/walls_1_1.png")}};
         Spritesheet leftGate = new Spritesheet(load("room/left_gate.png"), 1, 55, 0f);
         Spritesheet rightGate = new Spritesheet(load("room/right_gate.png"), 1, 55, 0f);
-        RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate);
+        Spritesheet[] doorLeft = new Spritesheet[Key.KeyType.values().length], doorRight = new Spritesheet[doorLeft.length];
+        for (Key.KeyType k : Key.KeyType.values()) {
+            doorLeft[k.ordinal()] = new Spritesheet(load("room/left_" + k.shape + "_door.png"), 1, Room.DOOR_FRAMES, 0f);
+            doorRight[k.ordinal()] = new Spritesheet(load("room/right_" + k.shape + "_door.png"), 1, Room.DOOR_FRAMES, 0f);
+        }
+        RoomArt art = new RoomArt(load("room/floor.png"), walls, leftGate, rightGate, doorLeft, doorRight);
         Texture lectern = load("room/props/lectern.png");
         Spritesheet tablet = new Spritesheet(load("room/props/tablet.png"), 1, 16, 0.15f);
         Texture runes = load("room/props/lectern_runes.png");
@@ -141,7 +146,9 @@ public class GameScreen implements Screen {
                 LevelData.RoomDef def = level.cells[r][c];
                 if (def == null) continue;
 
-                Room room = new Room(r, c, art, def.type, def.wallX, def.wallY, def.getConnectors());
+                Room room = new Room(r, c, art, def.type, def.wallX, def.wallY, def.keyX, def.keyY, def.getConnectors());
+                if (def.wallX == Room.WallState.KEYED_DOOR) room.add(new KeyedDoor(Room.WALL_X, def.keyX, inventory));
+                if (def.wallY == Room.WallState.KEYED_DOOR) room.add(new KeyedDoor(Room.WALL_Y, def.keyY, inventory));
 
                 switch (def.type) {
                     case START -> {
@@ -165,6 +172,7 @@ public class GameScreen implements Screen {
 
         for (LevelData.Prop p : level.props) {
             Room room = roomController.get(p.roomX, p.roomY);
+            if (p.type.equals("key")) room.add(new Key(p.tileX, p.tileY, load("room/props/key_" + p.key.shape + ".png"), p.key, inventory));
         }
         interactionController = new InteractionController(roomController, player);
 

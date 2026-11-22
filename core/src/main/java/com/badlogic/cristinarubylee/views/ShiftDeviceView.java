@@ -610,8 +610,9 @@ public class ShiftDeviceView {
         if (!isGate) return;
         // the posts stand a pixel proud of the bar, so the frame still shows when the gate is open
         // posts and bar take the power's colour once the power has reached the gate: when a cable beside it is lit, or whenever the
-        // gate itself is open or opening (it only opens for the power, and its cables don't always report lit)
-        float powered = g.live ? Math.max(g.rv > 0.001f ? powerAtGate(r) * g.rv : 0f, openness * g.vis) : 0f;
+        // gate itself is open or opening (it only opens for the power, and its cables don't always report lit). A keyed door is yellow once it is unlocked
+        float reached = state == Room.WallState.KEYED_DOOR || g.rv <= 0.001f ? 0f : powerAtGate(r) * g.rv; // a keyed door doesn't care about the power
+        float powered = g.live ? Math.max(reached, openness * g.vis) : 0f;
         shapes.setColor(postColor(g.base, g.vis).lerp(POWER, powered));
         if (postPx > 0) {
             edgeRect(a - postPx, postPx, -over - 1, deep + 2);

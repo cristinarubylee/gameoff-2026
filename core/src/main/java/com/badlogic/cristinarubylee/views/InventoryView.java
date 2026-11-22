@@ -26,6 +26,7 @@ public class InventoryView {
     private static final int LINE = 11, CAP = 7;
     private static final int PATCH = 3;
     private static final float SLIDE_SPEED = 9f;
+    private static final float SLOT_EASE = 12f; // how fast slots fade, close up and the bar changes height
     private static final Color NAME = new Color(0f, 0f, 0f, 1f);
     private static final Color TEXT = new Color(0.3f, 0.3f, 0.25f, 1f);
 
@@ -34,11 +35,24 @@ public class InventoryView {
     private final GlyphLayout layout = new GlyphLayout();
     private final Array<Inventory.Item> items;
     private final EnumMap<Inventory.Item, Texture> icons = new EnumMap<>(Inventory.Item.class);
+    private final Array<Slot> slots = new Array<>(); // what the bar shows: an item that was just used fades out where it was while the others close up
+    private float count = 1f; // the bar's height in slots: it eases to the number of items, and never below one so it keeps its size while it slides out
     private float slide; // 0 hidden, 1 fully in
-    private float tipAlpha;
+    private float tipAlpha, tipY;
     private Inventory.Item tipItem; // the item the tooltip was last about, kept while it fades
     private float barX, barY, barW, barH; // where the bar was last drawn
-    private int hovered = -1;
+
+    private static class Slot {
+        final Inventory.Item item;
+        int row; // the item's place in the bar, -1 once it has been taken out
+        float pos, alpha; // where the slot is drawn, in slots from the top, and how visible it is
+
+        Slot(Inventory.Item item, int row) {
+            this.item = item;
+            this.row = row;
+            this.pos = row;
+        }
+    }
 
     public InventoryView(Inventory inventory, Texture boxTexture) {
         items = inventory.getItems();
@@ -61,50 +75,53 @@ public class InventoryView {
         slide += (target - slide) * (1f - (float) Math.exp(-SLIDE_SPEED * delta));
         if (Math.abs(slide - target) < 0.002f) slide = target;
 
-        int n = Math.max(items.size, 1);
+        updateSlots(delta);
         barW = SLOT + 2 * BAR_PAD;
-        barH = n * SLOT + (n - 1) * SLOT_GAP + 2 * BAR_PAD;
+        barH = Math.round(count * SLOT + (count - 1) * SLOT_GAP + 2 * BAR_PAD);
         float slideOut = (1f - eased(slide)) * (barW + MARGIN); // how far off to the right it is
         barX = Math.round(pad + visW - MARGIN - barW + slideOut);
         barY = Math.round(pad + (visH - barH) / 2f);
 
-        hovered = -1;
+        Slot hovered = null;
         if (slide > 0.5f) {
-            for (int i = 0; i < items.size; i++) {
-                float sy = slotY(i);
-                if (mouseX >= barX + BAR_PAD && mouseX <= barX + BAR_PAD + SLOT && mouseY >= sy && mouseY <= sy + SLOT) hovered = i;
+            for (Slot s : slots) {
+                float sy = slotY(s.pos);
+                if (s.row >= 0 && mouseX >= barX + BAR_PAD && mouseX <= barX + BAR_PAD + SLOT && mouseY >= sy && mouseY <= sy + SLOT) hovered = s;
             }
         }
-        if (hovered >= 0) tipItem = items.get(hovered);
-        tipAlpha += ((hovered >= 0 ? 1f : 0f) - tipAlpha) * (1f - (float) Math.exp(-18f * delta));
+        if (hovered != null) {
+            tipItem = hovered.item;
+            tipY = slotY(hovered.pos);
+        }
+        tipAlpha += ((hovered != null ? 1f : 0f) - tipAlpha) * (1f - (float) Math.exp(-18f * delta));
 
         if (slide < 0.01f && tipAlpha < 0.01f) return;
         Gdx.gl.glViewport(0, 0, bufW, bufH);
         batch.getProjectionMatrix().setToOrtho2D(0, 0, bufW, bufH);
         batch.begin();
-        if (slide >= 0.01f && items.size > 0) {
+        if (slide >= 0.01f && slots.size > 0) {
             batch.setColor(1f, 1f, 1f, 1f);
             box.draw(batch, barX, barY, barW, barH);
-            for (int i = 0; i < items.size; i++) {
-                float sy = slotY(i);
+            for (Slot s : slots) {
+                float sy = Math.round(slotY(s.pos));
                 float sx = barX + BAR_PAD;
-                if (i == hovered) { // the slot under the mouse gets a box of its own
+                if (s == hovered) { // the slot under the mouse gets a box of its own
                     batch.setColor(1f, 1f, 1f, 0.55f);
                     box.draw(batch, sx, sy, SLOT, SLOT);
                 }
-                Texture icon = icons.get(items.get(i));
-                float c = i == hovered ? 1f : 0.85f;
-                batch.setColor(c, c, c, 1f);
+                Texture icon = icons.get(s.item);
+                float c = s == hovered ? 1f : 0.85f;
+                batch.setColor(c, c, c, s.alpha);
                 batch.draw(icon, Math.round(sx + (SLOT - icon.getWidth()) / 2f), Math.round(sy + (SLOT - icon.getHeight()) / 2f));
             }
             batch.setColor(Color.WHITE);
         }
-        if (tipItem != null && tipAlpha >= 0.01f) drawTip(batch, tipItem, tipAlpha, Math.max(0, items.indexOf(tipItem, true)), pad, visH);
+        if (tipItem != null && tipAlpha >= 0.01f) drawTip(batch, tipItem, tipAlpha, tipY, pad, visH);
         batch.end();
     }
 
-    /** The tooltip: a box to the left of the bar, level with the item, with its name and what it does. */
-    private void drawTip(SpriteBatch batch, Inventory.Item item, float alpha, int index, int pad, int visH) {
+    /** The tooltip: a box to the left of the bar, level with the item's slot (at slotBottom), with its name and what it does. */
+    private void drawTip(SpriteBatch batch, Inventory.Item item, float alpha, float slotBottom, int pad, int visH) {
         String[] desc = item.description.split("\n");
         float widest = textWidth(item.name);
         for (String d : desc) widest = Math.max(widest, textWidth(d));
@@ -112,7 +129,7 @@ public class InventoryView {
         int lines = 1 + desc.length;
         int h = (lines - 1) * LINE + CAP + 2 * TIP_PAD_Y + 2; // two extra pixels set the name apart from the rest
         float x = Math.round(barX - TIP_GAP - w);
-        float y = Math.round(slotY(index) + SLOT / 2f - h / 2f);
+        float y = Math.round(slotBottom + SLOT / 2f - h / 2f);
         y = Math.max(pad + 4, Math.min(y, pad + visH - 4 - h)); // stays on screen
         batch.setColor(1f, 1f, 1f, alpha);
         box.draw(batch, x, y, w, h);
@@ -129,8 +146,28 @@ public class InventoryView {
         return layout.width;
     }
 
-    private float slotY(int i) {
-        return barY + barH - BAR_PAD - SLOT - i * (SLOT + SLOT_GAP); // the first item is at the top
+    /** Gives every item a slot, and eases the slots and the bar toward where the items are now. Slots of items taken out fade away. */
+    private void updateSlots(float delta) {
+        for (Inventory.Item item : items) if (slotOf(item) == null) slots.add(new Slot(item, items.indexOf(item, true)));
+        float k = 1f - (float) Math.exp(-SLOT_EASE * delta);
+        for (int i = slots.size - 1; i >= 0; i--) {
+            Slot s = slots.get(i);
+            s.row = items.indexOf(s.item, true);
+            if (s.row >= 0) s.pos += (s.row - s.pos) * k;
+            s.alpha += ((s.row >= 0 ? 1f : 0f) - s.alpha) * k;
+            if (s.row < 0 && s.alpha < 0.01f) slots.removeIndex(i);
+        }
+        float target = Math.max(items.size, 1);
+        count = Math.abs(count - target) < 0.002f ? target : count + (target - count) * k;
+    }
+
+    private Slot slotOf(Inventory.Item item) {
+        for (Slot s : slots) if (s.item == item) return s;
+        return null;
+    }
+
+    private float slotY(float pos) {
+        return barY + barH - BAR_PAD - SLOT - pos * (SLOT + SLOT_GAP); // the first item is at the top
     }
 
     private static float eased(float t) {

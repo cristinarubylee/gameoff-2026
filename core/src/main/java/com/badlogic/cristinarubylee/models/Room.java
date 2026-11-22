@@ -1,7 +1,9 @@
 package com.badlogic.cristinarubylee.models;
 
 import com.badlogic.cristinarubylee.models.props.Interactable;
+import com.badlogic.cristinarubylee.models.props.Key;
 import com.badlogic.cristinarubylee.traits.Drawable;
+import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.RoomArt;
 import com.badlogic.cristinarubylee.util.Spritesheet;
@@ -13,18 +15,20 @@ import com.badlogic.gdx.utils.Array;
 
 public class Room {
     public enum RoomType {DEFAULT, START, END, UNMOVABLE}
-    public enum WallState { NONE, DOORWAY, GATE }
+    public enum WallState { NONE, DOORWAY, GATE, KEYED_DOOR }
 
     private final RoomType type;
     private final WallState wallX;
     private final WallState wallY;
 
-    private static final int GATE_TOP_PX = 80; // from the top of the walls image
+    private static final int GATE_MID_PX = 109; // from the top of the walls image to the middle of a gate or door
     private static final int GATE_X_PX = 139, GATE_Y_X_PX = 43; // from the left of the walls image: the wall along -x, the wall along -y
 
     private final RoomArt art;
     private final Connector[] connectors = new Connector[4];
+    private final Spritesheet sheetX, sheetY; // what is drawn in the doorway of each wall that has a gate or a door
     private float wallXOpen = 0f, wallYOpen = 0f; // 1 means the gate is fully open
+    private boolean unlockedX, unlockedY; // a keyed door that has been unlocked opens by itself and stays open
 
     public RoomType getType() { return type; }
     // Rooms are located within a grid system
@@ -60,6 +64,9 @@ public class Room {
     private static final float stepY = STEP_Y_PX / Config.PIXELS_PER_UNIT;
 
     private static final float SLIDE_SECONDS = 0.3f;
+    public static final int DOOR_FRAMES = 76; // frames in a door's art
+    private static final int DOOR_SLIDE_FRAME = 23, DOOR_CLEAR_FRAME = 46; // the frame a door starts to slide out of the doorway (before it only the keyhole lights up), and the first it can be walked through
+    private static final float DOOR_OPEN_SECONDS = 3.3f;
     // A sliding room only stops on positions that are a whole number of sprite pixels apart: 1/53 of a cell moves it 2
     // pixels along x and 1 along y (STEP_X_PX is twice STEP_Y_PX). Everything in the room and everything it carries
     // then moves by the same whole pixels, so none of it rounds differently from the rest and shakes.
@@ -119,7 +126,7 @@ public class Room {
         @Override
         public float getDepth() { return gridX + gridY + 0.01f; }
         @Override
-        public void draw(SpriteBatch batch) { drawGate(batch, art.gateRight, wallXOpen, GATE_X_PX); }
+        public void draw(SpriteBatch batch) { drawGate(batch, sheetX, wallXOpen, GATE_X_PX); }
         @Override
         public float getOpacity() { return wallOpacity; }
     };
@@ -128,20 +135,31 @@ public class Room {
         @Override
         public float getDepth() { return gridX + gridY + 0.01f; }
         @Override
-        public void draw(SpriteBatch batch) { drawGate(batch, art.gateLeft, wallYOpen, GATE_Y_X_PX); }
+        public void draw(SpriteBatch batch) { drawGate(batch, sheetY, wallYOpen, GATE_Y_X_PX); }
         @Override
         public float getOpacity() { return wallOpacity; }
     };
 
     private void drawGate(SpriteBatch batch, Spritesheet sheet, float open, int leftPx) {
         int frames = sheet.cols();
-        int frameW = sheet.texture().getWidth() / frames;
-        int frameH = sheet.texture().getHeight() / sheet.rows();
+        int frameW = sheet.frameWidth();
+        int frameH = sheet.frameHeight();
         int frame = Math.round(MathUtils.clamp(open, 0f, 1f) * (frames - 1));
         float x = snapPx(floorPxX()) + leftPx / Config.PIXELS_PER_UNIT + liftX;
-        float y = snapPx(floorPxY() + OFFSET_PX) + (wallsTexture.getHeight() - GATE_TOP_PX - frameH) / Config.PIXELS_PER_UNIT + liftY;
+        float y = snapPx(floorPxY() + OFFSET_PX) + (wallsTexture.getHeight() - GATE_MID_PX - frameH / 2f) / Config.PIXELS_PER_UNIT + liftY;
         batch.draw(sheet.texture(), x, y, frameW / Config.PIXELS_PER_UNIT, frameH / Config.PIXELS_PER_UNIT,
             frame * frameW, 0, frameW, frameH, false, false);
+    }
+
+    /** World position of the middle of the top of the art in a wall's doorway (WALL_X or WALL_Y), which is where a popup over it stands. Not lifted, like the props'. */
+    public float getDoorTopX(int wall) {
+        Spritesheet sheet = wall == WALL_X ? sheetX : sheetY;
+        return snapPx(floorPxX()) + ((wall == WALL_X ? GATE_X_PX : GATE_Y_X_PX) + sheet.frameWidth() / 2f) / Config.PIXELS_PER_UNIT;
+    }
+
+    public float getDoorTopY(int wall) {
+        Spritesheet sheet = wall == WALL_X ? sheetX : sheetY;
+        return snapPx(floorPxY() + OFFSET_PX) + (wallsTexture.getHeight() - GATE_MID_PX + sheet.frameHeight() / 2f) / Config.PIXELS_PER_UNIT;
     }
 
     /** Moves everything drawn for this room in world units. */
@@ -162,12 +180,12 @@ public class Room {
     public void collectDrawables(Array<Drawable> drawables){
         drawables.add(walls);
         drawables.add(floor);
-        if (wallX == WallState.GATE) drawables.add(gateX);
-        if (wallY == WallState.GATE) drawables.add(gateY);
+        if (hasDoor(wallX)) drawables.add(gateX);
+        if (hasDoor(wallY)) drawables.add(gateY);
         drawables.addAll(props);
     }
 
-    public Room(int x, int y, RoomArt art, RoomType type, WallState wallX, WallState wallY, boolean[] connectors){
+    public Room(int x, int y, RoomArt art, RoomType type, WallState wallX, WallState wallY, Key.KeyType keyX, Key.KeyType keyY, boolean[] connectors){
         this.art = art;
         gridX = x;
         gridY = y;
@@ -178,6 +196,8 @@ public class Room {
 
         this.wallX = wallX;
         this.wallY = wallY;
+        sheetX = wallX == WallState.KEYED_DOOR ? art.doorRight[keyX.ordinal()] : art.gateRight;
+        sheetY = wallY == WallState.KEYED_DOOR ? art.doorLeft[keyY.ordinal()] : art.gateLeft;
 
         wallsTexture = art.wallsFor(wallX, wallY);
         floorTexture = art.floor;
@@ -189,6 +209,8 @@ public class Room {
     }
 
     public void update(float delta) {
+        if (unlockedX) wallXOpen = openDoor(wallXOpen, delta);
+        if (unlockedY) wallYOpen = openDoor(wallYOpen, delta);
         if (!sliding) return;
         slideProgress = Math.min(1f, slideProgress + delta / SLIDE_SECONDS);
         float t = Interpolation.sine.apply(slideProgress);
@@ -199,6 +221,18 @@ public class Room {
             visX = gridX;
             visY = gridY;
         }
+    }
+
+    /** Opens a door a little more. Its sound is for the moment it starts to slide. */
+    private float openDoor(float open, float delta) {
+        float now = Math.min(1f, open + delta / DOOR_OPEN_SECONDS);
+        if (doorFrame(open) < DOOR_SLIDE_FRAME && doorFrame(now) >= DOOR_SLIDE_FRAME) Audio.playAt(Audio.GATE_OPEN, gridX, gridY, 1f, 0.15f);
+        return now;
+    }
+
+    /** The frame of a door's art drawn at this open amount. */
+    private static int doorFrame(float open) {
+        return Math.round(open * (DOOR_FRAMES - 1));
     }
 
     /**
@@ -306,7 +340,11 @@ public class Room {
     }
 
     private boolean passable(WallState s, float open) {
-        return s == WallState.DOORWAY || (s == WallState.GATE && open >= 0.45f);
+        return s == WallState.DOORWAY || (s == WallState.GATE && open >= 0.45f) || (s == WallState.KEYED_DOOR && doorFrame(open) >= DOOR_CLEAR_FRAME);
+    }
+
+    private static boolean hasDoor(WallState s) {
+        return s == WallState.GATE || s == WallState.KEYED_DOOR;
     }
 
     private static boolean exceedsDoorways(float along, float half) {
@@ -331,6 +369,16 @@ public class Room {
 
     public boolean isWallYOpen() {
         return passable(wallY, wallYOpen);
+    }
+
+    /** Opens the keyed door in this wall (WALL_X or WALL_Y). */
+    public void unlock(int wall) {
+        if (wall == WALL_X) unlockedX = true;
+        else unlockedY = true;
+    }
+
+    public boolean isUnlocked(int wall) {
+        return wall == WALL_X ? unlockedX : unlockedY;
     }
 
     public float getWallXOpenAmount() { return wallXOpen; }

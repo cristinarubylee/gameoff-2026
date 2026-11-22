@@ -7,12 +7,15 @@ public final class RoomArt {
     public final Texture floor;
     private final Texture[][] walls; // [wallXOpen][wallYOpen]
     public final Spritesheet gateLeft, gateRight;
+    public final Spritesheet[] doorLeft, doorRight; // indexed by Key.KeyType.ordinal()
 
-    public RoomArt(Texture floor, Texture[][] walls, Spritesheet gateLeft, Spritesheet gateRight) {
+    public RoomArt(Texture floor, Texture[][] walls, Spritesheet gateLeft, Spritesheet gateRight, Spritesheet[] doorLeft, Spritesheet[] doorRight) {
         this.floor = floor;
         this.walls = walls;
         this.gateLeft = gateLeft;
         this.gateRight = gateRight;
+        this.doorLeft = doorLeft;
+        this.doorRight = doorRight;
     }
 
     public Texture wallsFor(Room.WallState x, Room.WallState y) {
