@@ -3,11 +3,11 @@ Hello? ...Is anyone there? {pause=2}
 I must have fallen asleep. {unlock}
 
 [device_picked_up]
-The gate opened! {pause=4}
-I think I can take a closer look by pressing *SHIFT*. {hold=5}
+Oh, the gate opened! {pause=4}
+I think I can take a closer look at the tablet by pressing *SHIFT*. {hold=5}
 
 [device_opened]
-These tiles look loose.
+The tiles on the device look loose.
 I wonder if I can *drag* one. {hold=5}
 
 [room_moved]
