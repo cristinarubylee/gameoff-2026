@@ -1,0 +1,2 @@
+[device_opened]
+Looks like only one of these rooms actually has a doorway. {pause=1}

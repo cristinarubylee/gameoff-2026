@@ -75,16 +75,17 @@ public final class LevelLoader {
             cells[p.x()][p.y()] = p.def();
 
             Room.RoomType type = p.def().type;
-            if (type == Room.RoomType.START) {
+            if (type == Room.RoomType.START || type == Room.RoomType.UNMOVABLE_START) {
                 starts++;
                 startX = p.x();
                 startY = p.y();
-            } else if (type == Room.RoomType.END) {
+            } else if (type == Room.RoomType.END || type == Room.RoomType.UNMOVABLE_END) {
                 ends++;
                 endX = p.x();
                 endY = p.y();
             }
-            if ((type == Room.RoomType.START || type == Room.RoomType.END) && p.def().connectorCount() == 0) {
+            boolean hub = type == Room.RoomType.START || type == Room.RoomType.UNMOVABLE_START || type == Room.RoomType.END || type == Room.RoomType.UNMOVABLE_END;
+            if (hub && p.def().connectorCount() == 0) {
                 throw error(source, where + ": a " + type.name().toLowerCase() + " room needs at least one connector");
             }
         }
@@ -134,9 +135,11 @@ public final class LevelLoader {
         return switch (s.toLowerCase()) {
             case "default" -> Room.RoomType.DEFAULT;
             case "unmovable" -> Room.RoomType.UNMOVABLE;
+            case "unmovable_start" -> Room.RoomType.UNMOVABLE_START;
+            case "unmovable_end" -> Room.RoomType.UNMOVABLE_END;
             case "start" -> Room.RoomType.START;
             case "end" -> Room.RoomType.END;
-            default -> throw error(source, where + ": unknown type '" + s + "' (use default, unmovable, start or end)");
+            default -> throw error(source, where + ": unknown type '" + s + "' (use default, unmovable, start, end, unmovable_start or unmovable_end)");
         };
     }
 

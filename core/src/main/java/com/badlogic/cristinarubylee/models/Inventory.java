@@ -6,7 +6,7 @@ public class Inventory {
     // Items will always be unique (no more than one of each type in inventory)
     public enum Item {
         TABLET("A mysterious tablet", "Press SHIFT to view", "ui/icon_tablet.png"),
-        KEY_CIRCLE("A circle key", "Opens a circle door", "ui/icon_key_circle.png");
+        KEY_CIRCLE("A circular orb", "It looks like it would fit a circular hole", "ui/icon_key_circle.png");
 
         public final String name, description, iconPath;
 

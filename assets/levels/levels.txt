@@ -1,6 +1,8 @@
 # Level files in play order. After the last one the game goes back to the first.
-level1.json
-door_test.json
-level2.json
-level3.json
-level4.json
+tutorial.json
+unmovable_intro.json
+one_doorway.json
+key_intro.json
+lotta_rooms.json
+rotator_intro.json
+rotator_and_key.json

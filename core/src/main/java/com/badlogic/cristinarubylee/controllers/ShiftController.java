@@ -57,9 +57,18 @@ public class ShiftController {
     private int heldX, heldY; // cursor direction currently held, for repeating
     private float repeatTimer;
 
+    private boolean lockedTried; // a room that can't move was tried since the last takeLockedTry()
+
     public ShiftController(RoomController rooms, ShiftDeviceView view) {
         this.rooms = rooms;
         this.view = view;
+    }
+
+    /** True once after a locked room was clicked, dragged or grabbed. */
+    public boolean takeLockedTry() {
+        boolean tried = lockedTried;
+        lockedTried = false;
+        return tried;
     }
 
     public void update() {
@@ -174,6 +183,7 @@ public class ShiftController {
         dragging = false;
         view.clearPull();
         if (blocked || !dragStarted) {
+            if (view.isLockedAt(dragX, dragY)) lockedTried = true;
             view.shakeAt(dragX, dragY, dirX, dirY); // no direction (a plain click) shakes sideways
             Audio.play(Audio.BLOCKED);
             if (dragStarted) rooms.cancelDrag();
@@ -212,6 +222,7 @@ public class ShiftController {
             cursorY = cell.y;
         }
         if (view.noRoomAt(cursorX, cursorY)) return;
+        if (view.isLockedAt(cursorX, cursorY)) lockedTried = true;
         if (view.isLockedAt(cursorX, cursorY) || !rooms.startDrag(cursorX, cursorY)) {
             view.shakeAt(cursorX, cursorY, 0, 0);
             Audio.play(Audio.BLOCKED);

@@ -154,11 +154,11 @@ public class GameScreen implements Screen {
                 if (def.wallY == Room.WallState.KEYED_DOOR) room.add(new KeyedDoor(Room.WALL_Y, def.keyY, inventory));
 
                 switch (def.type) {
-                    case START -> {
+                    case START, UNMOVABLE_START -> {
                         startLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.HOLDING);
                         room.add(startLectern);
                     }
-                    case END -> {
+                    case END, UNMOVABLE_END -> {
                         endLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.DORMANT);
                         room.add(endLectern);
                     }
@@ -325,6 +325,7 @@ public class GameScreen implements Screen {
         }
 
         shiftController.update();
+        if (shiftController.takeLockedTry()) speech.trigger("tile_locked");
         updateSpeech(delta, inMenu);
 
         boolean playing = levelTransitionController.isPlaying();

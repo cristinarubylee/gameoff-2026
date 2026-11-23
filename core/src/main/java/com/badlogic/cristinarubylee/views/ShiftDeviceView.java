@@ -247,7 +247,7 @@ public class ShiftDeviceView {
         if (visuals.size() > all.size) forgetRemovedRooms(all);
         Room here = rooms.getPlayerRoom();
         if (here != null) visual(here).seen = true; // a room is revealed the first time the player stands in it
-        if (power.getEndPurple() > 0f) for (int i = 0; i < all.size; i++) if (all.get(i).getType() == Room.RoomType.END) visual(all.get(i)).seen = true; // the end shows once the power has arrived
+        if (power.getEndPurple() > 0f) for (int i = 0; i < all.size; i++) if (isEndRoom(all.get(i))) visual(all.get(i)).seen = true; // the end shows once the power has arrived
         for (int i = 0; i < all.size; i++) { // each room fades from fog to shown (except the rooms already seen when the level starts), shrinks in or out, and slides
             Room r = all.get(i);
             RoomVisual v = visual(r);
@@ -421,8 +421,7 @@ public class ShiftDeviceView {
             lit.set(mix).lerp(PANEL, known * (will ? 1f : 0.7f)); // connector and hub colour
             shapes.setColor(lit);
             connectors(dragged, gx0, gy0, size, px(barPx));
-            Room.RoomType type = dragged.getType();
-            if (type == Room.RoomType.START || type == Room.RoomType.END) hub(gx0, gy0, sizePx, barPx, type == Room.RoomType.END, mix, lit);
+            if (isStartRoom(dragged) || isEndRoom(dragged)) hub(gx0, gy0, sizePx, barPx, isEndRoom(dragged), mix, lit);
         }
 
         if (will) {
@@ -463,7 +462,11 @@ public class ShiftDeviceView {
     private float slotSize() { return cell - px(linePx); }
 
     /** Any room can be locked in place, whatever its type. This is the one place that asks the Room. */
-    private boolean isLocked(Room r) { return r.getType() == Room.RoomType.UNMOVABLE; }
+    private boolean isLocked(Room r) { return r.isFixed(); }
+
+    /** A start or end room, movable or not. */
+    private static boolean isStartRoom(Room r) { return r.getType() == Room.RoomType.START || r.getType() == Room.RoomType.UNMOVABLE_START; }
+    private static boolean isEndRoom(Room r) { return r.getType() == Room.RoomType.END || r.getType() == Room.RoomType.UNMOVABLE_END; }
 
     private Room roomAt(int gx, int gy) {
         Array<Room> list = rooms.getRooms();
@@ -511,11 +514,10 @@ public class ShiftDeviceView {
         shapes.circle(x + r, y + h - r, r, 16);
         shapes.circle(x + w - r, y + h - r, r, 16);
     }
-    
+
     private void drawRoom(Room r) {
         float rv = shown(r); // 0 is fog, 1 is fully shown
-        Room.RoomType type = r.getType();
-        boolean start = type == Room.RoomType.START, end = type == Room.RoomType.END, locked = isLocked(r);
+        boolean start = isStartRoom(r), end = isEndRoom(r), locked = isLocked(r);
         int in = insetPx(r); // a selected room is drawn smaller, so all of it shrinks toward the middle of its slot
         float s = slotSize() - 2 * px(in), b = px(1);
         int slotPx = Math.round(s * Config.PIXELS_PER_UNIT);

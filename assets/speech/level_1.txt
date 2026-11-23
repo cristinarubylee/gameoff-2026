@@ -3,11 +3,10 @@ Hello? ...Is anyone there? {pause=2}
 I must have fallen asleep. {unlock}
 
 [device_picked_up]
-This seems important.
+The gate opened! {pause=4}
 I think I can take a closer look by pressing *SHIFT*. {hold=5}
 
 [device_opened]
-It's a map.
 These tiles look loose.
 I wonder if I can *drag* one. {hold=5}
 

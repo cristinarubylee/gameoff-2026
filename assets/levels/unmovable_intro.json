@@ -1,0 +1,9 @@
+{
+  "size": [3, 3],
+  "rooms": [
+    {"at":[1,2],"type":"start","wallX":"doorway","wallY":"doorway","connectors":"w"},
+    {"at":[0,1],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":"es"},
+    {"at":[2,0],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":""},
+    {"at":[2,2],"type":"end","wallX":"doorway","wallY":"none","connectors":"n"}
+  ]
+}

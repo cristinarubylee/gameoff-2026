@@ -14,7 +14,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
 public class Room {
-    public enum RoomType {DEFAULT, START, END, UNMOVABLE}
+    public enum RoomType {DEFAULT, START, END, UNMOVABLE, UNMOVABLE_START, UNMOVABLE_END}
     public enum WallState { NONE, DOORWAY, GATE, KEYED_DOOR }
 
     private final RoomType type;
@@ -31,7 +31,9 @@ public class Room {
     private boolean unlockedX, unlockedY; // a keyed door that has been unlocked opens by itself and stays open
 
     public RoomType getType() { return type; }
-    // Rooms are located within a grid system
+
+    /** True if the player can never slide this room: start and end rooms are always fixed, and so is any room marked unmovable. */
+    public boolean isFixed() { return type == RoomType.UNMOVABLE || type == RoomType.UNMOVABLE_START || type == RoomType.UNMOVABLE_END; }
     private int gridX, gridY;
     public static final int TILES = 3; // Floor is split into a square grid
     // Props stand with their lowest visible pixel on this point: the front corner of a half-tile footprint, which is

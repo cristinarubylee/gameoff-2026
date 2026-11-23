@@ -1,0 +1,16 @@
+{
+  "size": [3, 4],
+  "rooms": [
+    {"at":[0,3],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":""},
+    {"at":[1,1],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":""},
+    {"at":[1,2],"type":"end","wallX":"doorway","wallY":"doorway","connectors":"w"},
+    {"at":[2,0],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},
+    {"at":[2,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ns"},
+    {"at":[2,2],"type":"start","wallX":"doorway","wallY":"doorway","connectors":"s"},
+    {"at":[2,3],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":""}
+  ],
+  "props": [
+    {"type":"rotator","room":[2,0],"tile":[1,1]},
+    {"type":"rotator","room":[2,1],"tile":[1,1]}
+  ]
+}

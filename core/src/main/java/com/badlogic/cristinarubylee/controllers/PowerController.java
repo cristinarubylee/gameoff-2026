@@ -48,8 +48,9 @@ public class PowerController {
         this.endLectern = endLectern;
         Room s = null, e = null;
         for (Room r : rooms.getRooms()) {
-            if (r.getType() == Room.RoomType.START) s = r;
-            if (r.getType() == Room.RoomType.END) e = r;
+            Room.RoomType t = r.getType();
+            if (t == Room.RoomType.START || t == Room.RoomType.UNMOVABLE_START) s = r;
+            if (t == Room.RoomType.END || t == Room.RoomType.UNMOVABLE_END) e = r;
         }
         startRoom = s;
         endRoom = e;
