@@ -9,8 +9,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
  * room that owns the wall, where the right key can be used. The other side of the wall is another room's, so it never gets here.
  */
 public class KeyedDoor extends Interactable {
-    private static final float DEPTH_TILES = Room.WALL_THICKNESS * Room.TILES; // across the wall
-    private static final float WIDTH_TILES = 2 * Room.DOOR_HALF_WIDTH * Room.TILES; // along the doorway
+    private static final float DEPTH_TILES = Room.WALL_THICKNESS / Room.TILE_SIZE; // across the wall
+    private static final float WIDTH_TILES = 2 * Room.DOOR_HALF_WIDTH / Room.TILE_SIZE; // along the doorway
 
     private final int wall; // Room.WALL_X or Room.WALL_Y
     private final Key.KeyType key;

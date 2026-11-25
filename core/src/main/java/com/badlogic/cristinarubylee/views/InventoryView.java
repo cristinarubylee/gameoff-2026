@@ -21,7 +21,7 @@ public class InventoryView {
     private static final int SLOT_GAP = 2;
     private static final int BAR_PAD = 3; // between the bar's edge and its slots
     private static final int MARGIN = 10; // between the bar and the edge of the screen
-    private static final int TIP_PAD_X = 5, TIP_PAD_Y = 4;
+    private static final int TIP_PAD_X = 6, TIP_PAD_Y = 8;
     private static final int TIP_GAP = 4; // between the bar and the tooltip
     private static final int LINE = 11, CAP = 7;
     private static final int PATCH = 3;

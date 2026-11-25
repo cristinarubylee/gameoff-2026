@@ -1,6 +1,7 @@
 package com.badlogic.cristinarubylee.levels;
 
 import com.badlogic.cristinarubylee.models.props.Key;
+import com.badlogic.cristinarubylee.models.props.StoryProp.StoryType;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.utils.Array;
 
@@ -34,16 +35,18 @@ public class LevelData {
         }
     }
 
-    /** A prop to place: its type, the room it goes in, and the tile of that room. A key also says which shape it is. */
+    /** A prop to place: its type, the room it goes in, and the tile of that room. A key also says which shape it is, and a story prop which kind (see StoryType). */
     public static class Prop {
         public final String type;
         public final Key.KeyType key;
+        public final StoryType story; // story props: which kind, null for any other
         public final int roomX, roomY;
         public final int tileX, tileY;
 
-        public Prop(String type, Key.KeyType key, int roomX, int roomY, int tileX, int tileY) {
+        public Prop(String type, Key.KeyType key, StoryType story, int roomX, int roomY, int tileX, int tileY) {
             this.type = type;
             this.key = key;
+            this.story = story;
             this.roomX = roomX;
             this.roomY = roomY;
             this.tileX = tileX;

@@ -1,0 +1,103 @@
+{
+  "skeleton": {
+    "offset": -6,
+    "footprint": [2, 2],
+    "solid": true,
+    "gives": "temple_piece",
+    "before": {
+      "art": "remains_stone",
+      "text": [
+        ["It's a skeleton.", "There's a piece of stone beside it."],
+        ["The stone looks like it has a message written on it."]
+
+      ]
+    },
+    "after": {
+      "art": "remains_taken",
+      "text": [["It feels oddly familiar."]]
+    }
+  },
+
+  "statue": {
+    "offset": 0,
+    "footprint": [0.8, 0.8],
+    "solid": true,
+    "before": {
+      "art": "statue",
+      "cycle": "random",
+      "text": [
+        ["There's some text at the bottom:", "^For the Sake of Abyssos.^"],
+        ["It's a faceless statue."],
+        ["Whoever carved it left the face smooth."],
+        ["She looks... scary."],
+        ["She looks... assuring."],
+        ["She looks.. familiar."]
+      ]
+    }
+  },
+
+  "cups": {
+    "offset": 0,
+    "footprint": [0.5, 0.5],
+    "solid": false,
+    "before": {
+      "art": "cups",
+      "cycle": "stay_last",
+      "text": [
+        ["There's two cups.", "I feel like... one of them were for me?"],
+        ["I couldn't drink anything anyway."]
+      ]
+    }
+  },
+
+  "table": {
+    "offset": 0,
+    "footprint": [1, 1],
+    "solid": true,
+    "before": {
+      "art": "table",
+      "cycle": "stay_last",
+      "text": [
+        ["It's a table"]
+      ]
+    }
+  },
+
+  "doll": {
+  "offset": 0,
+  "footprint": [0.5, 0.5],
+  "solid": false,
+  "before": {
+    "art": "table",
+    "cycle": "stay_last",
+    "text": [
+      ["It's a tiny clay doll.", "The paint has worn off where it was held."],
+      ["It's strangely soothing.", "It reminds me of a time when this was all I had to carry."],
+      ["It's too childish for someone like me. Isn't it?"]
+    ]
+  }
+},
+
+  "mural": {
+    "offset": 0,
+    "wall": "x",
+    "cycle": "stay_last",
+    "before": { "art": "abyss", "text": [
+      [
+        "It's a painting of a floating room.",
+        "Someone is tossing something out into the darkness.",
+        "There are some symbols along the side.",
+        "I think I can read them:",
+        "^It casts the gold and the dead.^",
+        "^For the Abyss must be fed.^"
+      ],
+      ["I'm not sure why, but I'm feeling guilty."],
+      ["The symbols read:",
+        "^It casts the gold and the dead.^",
+        "^For the Abyss must be fed.^"
+      ]
+    ]
+    }
+  }
+
+}

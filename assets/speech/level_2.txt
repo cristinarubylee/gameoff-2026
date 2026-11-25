@@ -3,4 +3,5 @@ Some of the tiles on the tablet look a bit different... {pause=1}
 
 [tile_locked]
 It won't budge.
-That one's *locked* in place. I'll have to work around it.
+I need at least one room to connect the altars.
+There must be a way I can use the *locked* rooms. {hold=5}

@@ -17,7 +17,7 @@ import com.badlogic.gdx.math.MathUtils;
 public class Lectern extends Interactable {
     public enum LecternState { HOLDING, EMPTY, DORMANT, POWERED, ACTIVATED }
 
-    private static final float FOOTPRINT_TILES = 0.3f; // square footprint, in units
+    private static final float FOOTPRINT_TILES = 0.5f; // square footprint, in units
     private static final int SPRITE_OFFSET_PX = 0;
 
     private static final float TABLET_FLOAT_PX = 5f; // float height above the lectern's top

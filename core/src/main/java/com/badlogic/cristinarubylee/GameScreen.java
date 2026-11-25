@@ -89,9 +89,10 @@ public class GameScreen implements Screen {
     private final EndingView endingView;
     private final InteractPopupView interactPopupView;
     private final InventoryView inventoryView;
-    private final Inventory inventory = new Inventory();
+    private final Inventory inventory; // starts with the story items from earlier levels
     private final SpeechController speech; // what the player says in this level
     private final SpeechBubbleView speechView;
+    private int lastChoiceUnder = -1; // the option of a question the mouse was on last frame
     private boolean speechActive; // the player is allowed to talk right now
     private int speechMoves; // rooms moved so far, to tell the speech when a new one has
 
@@ -117,6 +118,7 @@ public class GameScreen implements Screen {
     public GameScreen(GDXRoot root, int levelIndex, boolean menu) {
         this.root = root;
         this.levelIndex = levelIndex;
+        this.inventory = new Inventory(root.getCarried());
         this.level = root.getLevels().get(levelIndex);
         this.rows = level.rows;
         this.cols = level.cols;
@@ -155,11 +157,11 @@ public class GameScreen implements Screen {
 
                 switch (def.type) {
                     case START, UNMOVABLE_START -> {
-                        startLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.HOLDING);
+                        startLectern = new Lectern(2, 2, lectern, tablet, runes, Lectern.LecternState.HOLDING);
                         room.add(startLectern);
                     }
                     case END, UNMOVABLE_END -> {
-                        endLectern = new Lectern(1, 1, lectern, tablet, runes, Lectern.LecternState.DORMANT);
+                        endLectern = new Lectern(2, 2, lectern, tablet, runes, Lectern.LecternState.DORMANT);
                         room.add(endLectern);
                     }
                     default -> { }
@@ -173,12 +175,15 @@ public class GameScreen implements Screen {
         roomFader.snap();
         playerController = new PlayerController(player, roomController);
 
+        speech = new SpeechController("speech/level_" + (levelIndex + 1) + ".txt"); // before the props, because story props talk through it
+        interactionController = new InteractionController(roomController, player); // before the props too: story props ask it for the grab animation
         for (LevelData.Prop p : level.props) {
             Room room = roomController.get(p.roomX, p.roomY);
             if (p.type.equals("key")) room.add(new Key(p.tileX, p.tileY, load("room/props/key_" + p.key.shape + ".png"), p.key, inventory));
             else if (p.type.equals("rotator")) room.add(new Rotator(p.tileX, p.tileY, new Spritesheet(load("room/props/rotator.png"), 1, 4, 0f)));
+            else if (p.type.equals("story")) room.add(p.story.wall() == 0 ? new StoryProp(p.tileX, p.tileY, p.story, speech, inventory, interactionController::grab)
+                : new WallStoryProp(p.story, speech, inventory, interactionController::grab));
         }
-        interactionController = new InteractionController(roomController, player);
 
         powerController = new PowerController(roomController, player, startLectern, endLectern);
         worldView = new WorldView(viewport, new GlowView(load("room/glow_halo.png"), load("room/glow_strip.png"), load("room/glow_cap.png"), roomController.getRooms(), powerController));
@@ -188,11 +193,10 @@ public class GameScreen implements Screen {
 
         endingView = new EndingView();
         tiltShift.resetDefaults(); // the filter is shared, and the last level may have left it mid-fade
-        levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex));
+        levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, () -> root.nextLevel(levelIndex, inventory));
         endLectern.addTrigger(this::beginEnding);
 
         interactPopupView = new InteractPopupView(viewport, load("ui/interact_popup.png"));
-        speech = new SpeechController("speech/level_" + (levelIndex + 1) + ".txt");
         speechView = new SpeechBubbleView(viewport, player, speech, load("ui/speech_box.png"), load("ui/speech_tail.png"));
 
         inventoryView = new InventoryView(inventory, load("ui/speech_box.png"));
@@ -532,6 +536,10 @@ public class GameScreen implements Screen {
         }
         boolean click = !shiftDeviceView.isOpen() && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
         if (click || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) speech.skip(); // a click or Enter hurries the player along
+        int under = speechView.optionAt(mouseBufX, mouseBufY);
+        boolean moved = under != lastChoiceUnder; // a resting mouse doesn't override the keys
+        lastChoiceUnder = under;
+        speech.answer(moved ? under : -1, Gdx.input.justTouched() ? under : -1);
         speech.update(delta);
     }
 

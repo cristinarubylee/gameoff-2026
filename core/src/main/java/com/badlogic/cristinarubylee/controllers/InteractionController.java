@@ -14,7 +14,7 @@ public class InteractionController {
     private final RoomController rooms;
     private final Player player;
     private final float REACH = 0.11f;
-    private Interactable pending; // E was pressed on this; it acts once the player's interact animation has finished
+    private Runnable pending; // what E started, it happens once the player's interact animation has finished
 
     public InteractionController(RoomController rooms, Player player){
         this.rooms = rooms;
@@ -28,9 +28,9 @@ public class InteractionController {
 
     public void update(boolean canAct) {
         if (pending != null && !player.isInteracting()) {
-            Interactable p = pending;
+            Runnable p = pending;
             pending = null;
-            p.interact();
+            p.run();
         }
         focused = null;
         if (!canAct) return;
@@ -50,9 +50,15 @@ public class InteractionController {
             float ty = Math.max(focused.getGridY() - focused.getHalfH(), Math.min(py, focused.getGridY() + focused.getHalfH()));
             if (tx == px && ty == py) { tx = focused.getGridX(); ty = focused.getGridY(); }
             player.faceToward(tx, ty);
-            pending = focused;
-            Audio.play(Audio.INTERACT); // as the animation starts, not when it ends
-            player.setState(Player.State.Interact);
+            if (focused.animatesOnInteract()) grab(focused::interact);
+            else focused.interact(); // it only talks: no animation, so it acts straight away
         }
+    }
+
+    /** Plays the interact animation, then runs after. */
+    public void grab(Runnable after) {
+        pending = after;
+        Audio.play(Audio.INTERACT); // as the animation starts, not when it ends
+        player.setState(Player.State.Interact);
     }
 }

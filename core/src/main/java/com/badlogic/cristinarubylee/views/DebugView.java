@@ -16,7 +16,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
  *
  * Items: footprint (red, orange if not solid), footprint center (yellow), and the foot point the sprite
  * stands on (cyan), which is the footprint's front corner. Player: collision box (green).
- * Rooms: inner face of the back walls (magenta) with the doorways left open.
+ * Rooms: inner face of the back walls (magenta) with the doorways left open, and the grid props are placed on (grey).
  */
 public class DebugView {
     private static final float CROSS = 0.1f; // half size of the marker crosses, in world units
@@ -48,6 +48,7 @@ public class DebugView {
         }
         outline(player, Color.GREEN);
         for (Room room : rooms) drawWalls(room);
+        for (Room room : rooms) drawTiles(room);
         sr.end();
     }
 
@@ -90,6 +91,17 @@ public class DebugView {
             gridLine(gx + d1, wy, gx + 0.5f, wy);
         } else {
             gridLine(gx - 0.5f, wy, gx + 0.5f, wy);
+        }
+    }
+
+    /** The grid props are placed on: the floor between the back walls and the open edges, in TILES by TILES tiles. */
+    private void drawTiles(Room room) {
+        sr.setColor(Color.GRAY);
+        float gx = room.getVisX(), gy = room.getVisY();
+        for (int i = 0; i <= Room.TILES; i++) {
+            float edge = Room.FLOOR_START + i * Room.TILE_SIZE;
+            gridLine(gx + edge, gy + Room.FLOOR_START, gx + edge, gy + 0.5f);
+            gridLine(gx + Room.FLOOR_START, gy + edge, gx + 0.5f, gy + edge);
         }
     }
 

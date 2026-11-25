@@ -5,5 +5,8 @@
     {"at":[0,1],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":"es"},
     {"at":[2,0],"type":"unmovable","wallX":"doorway","wallY":"doorway","connectors":""},
     {"at":[2,2],"type":"end","wallX":"doorway","wallY":"none","connectors":"n"}
+  ],
+  "props": [
+    {"type":"story","story":"cups","room":[2,0],"tile":[0,0]}
   ]
 }

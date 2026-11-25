@@ -25,7 +25,7 @@ public abstract class Interactable implements Drawable, Collidable {
         this(localX, localY, tex, 1f, 1f, 0);
     }
 
-    /** width and height are the footprint in tiles: width along grid x, height along grid y. */
+    /** width and height are the footprint in tiles (Room.TILE_SIZE): width along grid x, height along grid y. */
     protected Interactable(int localX, int localY, Texture tex, float width, float height) {
         this(localX, localY, tex, width, height, 0);
     }
@@ -38,8 +38,8 @@ public abstract class Interactable implements Drawable, Collidable {
         this.localX = localX;
         this.localY = localY;
         this.tex = tex;
-        this.halfW = width / Room.TILES / 2f;
-        this.halfH = height / Room.TILES / 2f;
+        this.halfW = width * Room.TILE_SIZE / 2f;
+        this.halfH = height * Room.TILE_SIZE / 2f;
         this.spriteOffsetPx = spriteOffsetPx;
         this.height = tex == null ? 0f : tex.getHeight() / Config.PIXELS_PER_UNIT; // a prop with no art of its own overrides how it is drawn and placed
     }
@@ -67,7 +67,7 @@ public abstract class Interactable implements Drawable, Collidable {
 
     /** World position of the point the sprite stands on: bottom-center of its lowest visible pixel (before spriteOffsetPx). */
     public float getFootWorldX() {
-        return room.tileDrawX(localX, localY, tex.getWidth()) + tex.getWidth() / Config.PIXELS_PER_UNIT / 2f;
+        return room.tileDrawX(localX, localY, texture().getWidth()) + texture().getWidth() / Config.PIXELS_PER_UNIT / 2f;
     }
 
     public float getFootWorldY() {
@@ -79,6 +79,7 @@ public abstract class Interactable implements Drawable, Collidable {
 
     @Override
     public void draw(SpriteBatch batch) {
+        Texture tex = texture();
         float x = room.tileDrawX(localX, localY, tex.getWidth());
         float y = getFootWorldY() - spriteOffsetPx / Config.PIXELS_PER_UNIT;
         batch.draw(tex, x + room.getLiftX(), y + room.getLiftY(), tex.getWidth() / Config.PIXELS_PER_UNIT, tex.getHeight() / Config.PIXELS_PER_UNIT);
@@ -95,6 +96,15 @@ public abstract class Interactable implements Drawable, Collidable {
         return room.getGridX() + room.getGridY() + 0.5f
             + 0.2f * (Room.tileOffset(localX) + Room.tileOffset(localY));
     }
+
+    /** The picture to draw and stand on the floor. A prop whose look changes (one that has been picked up) overrides this. */
+    protected Texture texture() { return tex; }
+
+    /**
+     * True if pressing E makes the player play the interact (grab) animation, and the prop acts when it has finished.
+     * A prop that only talks says false and acts at once; it can still ask for the animation later (see InteractionController.grab).
+     */
+    public boolean animatesOnInteract() { return true; }
 
     /** Height in world units */
     public float getHeight() {

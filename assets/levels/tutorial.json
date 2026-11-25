@@ -2,10 +2,15 @@
   "size": [3, 3],
   "rooms": [
     {"at":[0,0],"type":"end","wallX":"doorway","wallY":"doorway","connectors":"e"},
-    {"at":[0,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},
+    {"at":[0,1],"type":"default","wallX":"none","wallY":"doorway","connectors":"sw"},
     {"at":[1,1],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"sw"},
     {"at":[1,2],"type":"default","wallX":"doorway","wallY":"doorway","connectors":"ns"},
     {"at":[2,1],"type":"start","wallX":"gate","wallY":"none","connectors":"n"},
     {"at":[2,2],"type":"default","wallX":"doorway","wallY":"none","connectors":""}
+  ],
+  "props": [
+    {"type":"story","story":"skeleton","room":[2,2],"tile":[0,0]},
+    {"type":"story","story":"statue","room":[1,2],"tile":[2,2]},
+    {"type":"story","story":"mural","room":[0,1]}
   ]
 }

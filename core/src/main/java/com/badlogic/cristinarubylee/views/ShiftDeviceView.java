@@ -584,11 +584,16 @@ public class ShiftDeviceView {
         if (state == Room.WallState.NONE) return;
         Seam g = seam;
         boolean isGate = state != Room.WallState.DOORWAY;
-        int gapPx = matchParity(g.slotPx, Math.max(3, Math.round(g.slotPx * DOORWAY_GAP))); // same parity as the edge, so the gap is centered
+        Room across = g.live ? neighbour(r, g.horizontal) : null;
+        int reach = g.reach + (across != null ? insetPx(across) : 0); // cables span this far, out to the neighbour's tile
+        int otherPx = across != null ? Math.round(slotSize() * Config.PIXELS_PER_UNIT) - 2 * insetPx(across) : g.slotPx;
+        int gapPx = matchParity(g.slotPx, Math.max(3, Math.round(Math.min(g.slotPx, otherPx) * DOORWAY_GAP))); // same parity as the edge, so the gap is centered
         int postPx = thickFor(g.slotPx);
         if (gapPx + 2 * postPx > g.slotPx) postPx = 0; // a tiny ghost has no room for posts
         int a = (g.slotPx - gapPx) / 2; // where the opening starts along the edge
-        int over = 1, deep = g.reach + 2 * over; // a gate's bar and posts also cover the edge pixels of both tiles
+        // The doorway itself is as long as it is for a room that isn't shrunk: it moves in with a shrunk room instead of stretching
+        // out to its neighbour (only the cables still do). A gate's bar and posts also cover the edge pixels of both tiles.
+        int over = 1, deep = linePx + 2 * over;
 
         // A doorway is one solid block of the room's (or fog's) tile colour, brightened, reaching into both tiles. It is drawn under
         // the cables (pass 1). A gate has the same block, darker while shut and brightening as it opens; its posts and bar mark it.
@@ -597,7 +602,7 @@ public class ShiftDeviceView {
             Color block = doorwayColor(g);
             if (isGate) block.lerp(tone(gate, g.base, GATE_CLOSED_SHADE), 1f - openness);
             shapes.setColor(block);
-            edgeRect(a, gapPx, -land, g.reach + 2 * land);
+            edgeRect(a, gapPx, -land, linePx + 2 * land);
         }
         if (g.pass == 1) return;
 
@@ -609,10 +614,10 @@ public class ShiftDeviceView {
             if (through) {
                 // the soft edge of a lit cable carries on across the seam
                 shapes.setColor(lit.set(g.base).lerp(POWER, power.getGlow(r) * g.rv * 0.35f));
-                edgeRect((g.slotPx - barPx) / 2 - 1, barPx + 2, 0, g.reach);
+                edgeRect((g.slotPx - barPx) / 2 - 1, barPx + 2, 0, reach);
                 shapes.setColor(lit.set(PANEL).lerp(POWER, power.getGlow(r) * g.rv));
             } else shapes.setColor(lit.set(g.base).lerp(PANEL, g.rv));
-            edgeRect((g.slotPx - barPx) / 2, barPx, 0, g.reach);
+            edgeRect((g.slotPx - barPx) / 2, barPx, 0, reach);
         }
 
         if (!isGate) return;
@@ -645,7 +650,7 @@ public class ShiftDeviceView {
     /** The part of a gate's bar from pixel from to pixel to of the opening (starting a pixels along the edge). */
     private void bar(int a, int from, int to, int over, float powered) {
         shapes.setColor(gate.set(seam.base).lerp(GATE_BAR, GATE_LIGHTEN * seam.vis).lerp(POWER, powered));
-        edgeRect(a + from, to - from, -over, seam.reach + 2 * over);
+        edgeRect(a + from, to - from, -over, linePx + 2 * over);
     }
 
     /** A gate post's colour: the tile colour darkened, fading in with vis. Written into the scratch colour wall. */

@@ -22,6 +22,7 @@ public class Room {
     private final WallState wallY;
 
     private static final int GATE_MID_PX = 109; // from the top of the walls image to the middle of a gate or door
+    private static final int WALL_MID_PX = 81; // from the top of the walls image to the middle of a wall's face (its height, between the top and where it meets the floor) by the doorway's center
     private static final int GATE_X_PX = 139, GATE_Y_X_PX = 43; // from the left of the walls image: the wall along -x, the wall along -y
 
     private final RoomArt art;
@@ -35,14 +36,15 @@ public class Room {
     /** True if the player can never slide this room: start and end rooms are always fixed, and so is any room marked unmovable. */
     public boolean isFixed() { return type == RoomType.UNMOVABLE || type == RoomType.UNMOVABLE_START || type == RoomType.UNMOVABLE_END; }
     private int gridX, gridY;
-    public static final int TILES = 3; // Floor is split into a square grid
-    // Props stand with their lowest visible pixel on this point: the front corner of a half-tile footprint, which is
-    // this far (grid units, along each axis) in front of the tile's center. Smaller footprints hang off this corner.
-    public static final float TILE_FOOT = 0.5f / TILES / 2f;
+    public static final int TILES = 5; // Floor is split into a square grid
 
     // Each room has a back wall along its -x edge and its -y edge. Walls sit inside the cell, so the floor you can
     // stand on is inset from those edges, except through the doorway. All in grid units; tune with the debug overlay (DebugView).
     public static final float WALL_THICKNESS = 0.12f;
+    // Props are placed on a TILES by TILES grid laid over the floor you can stand on: from the inner face of the two back
+    // walls to the open edges. A tile is this big (grid units), so a footprint of one tile fills a tile exactly.
+    public static final float FLOOR_START = WALL_THICKNESS - 0.5f; // where the grid starts, from the room's center, along x and y
+    public static final float TILE_SIZE = (1f - WALL_THICKNESS) / TILES;
     public static final float DOOR_CENTER = 0.05f; // measured along the wall from its middle (negative is toward the back corner)
     public static final float DOOR_HALF_WIDTH = 0.16f;
     public static final int WALL_X = 1; // the wall along the -x edge
@@ -157,6 +159,30 @@ public class Room {
     public float getDoorTopX(int wall) {
         Spritesheet sheet = wall == WALL_X ? sheetX : sheetY;
         return snapPx(floorPxX()) + ((wall == WALL_X ? GATE_X_PX : GATE_Y_X_PX) + sheet.frameWidth() / 2f) / Config.PIXELS_PER_UNIT;
+    }
+
+    /** How far along a wall, in grid units, a picture this many pixels wide reaches: a grid unit along either wall is STEP_X_PX across the screen. */
+    public static float alongWall(int widthPx) { return widthPx / STEP_X_PX; }
+
+    /**
+     * Where along a wall (WALL_X or WALL_Y) its bare stretch is centered, in grid units from the wall's middle (negative is
+     * toward the back corner): between the corner and the doorway if there is one, else along the whole face.
+     */
+    public float getWallCenter(int wall) {
+        float start = WALL_THICKNESS - 0.5f; // the face starts at the inner face of the other wall
+        float end = (wall == WALL_X ? wallX : wallY) == WallState.NONE ? 0.5f : DOOR_CENTER - DOOR_HALF_WIDTH;
+        return (start + end) / 2f;
+    }
+
+    /** World position of the middle of a wall's bare stretch, across and up the screen: where something hung on the wall is centered. Not lifted, like the props'. */
+    public float getWallMidX(int wall) {
+        float px = wallsTexture.getWidth() / 2f + (wall == WALL_X ? 1 : -1) * STEP_X_PX * (getWallCenter(wall) + 0.5f - WALL_THICKNESS);
+        return snapPx(floorPxX()) + Math.round(px) / Config.PIXELS_PER_UNIT;
+    }
+
+    public float getWallMidY(int wall) {
+        float px = wallsTexture.getHeight() - WALL_MID_PX - STEP_Y_PX * (getWallCenter(wall) - DOOR_CENTER); // the wall slopes down as it goes along
+        return snapPx(floorPxY() + OFFSET_PX) + Math.round(px) / Config.PIXELS_PER_UNIT;
     }
 
     public float getDoorTopY(int wall) {
@@ -282,9 +308,9 @@ public class Room {
         return cy - stepY * (gridX + gridY);
     }
 
-    /** Offset from the room's center to the center of tile t (0 to TILES - 1), in grid units */
+    /** Offset from the room's center to the center of tile t (0 to TILES - 1), in grid units. Tile 0 is against the back wall. */
     public static float tileOffset(int t) {
-        return (t + 0.5f) / TILES - 0.5f;
+        return FLOOR_START + (t + 0.5f) * TILE_SIZE;
     }
 
     public float tileDrawX(int tileX, int tileY, float itemWidthPx) {

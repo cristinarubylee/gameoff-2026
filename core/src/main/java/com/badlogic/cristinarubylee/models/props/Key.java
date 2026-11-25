@@ -19,7 +19,7 @@ public class Key extends Interactable {
         }
     }
 
-    private static final float FOOTPRINT_TILES = 0.15f;
+    private static final float FOOTPRINT_TILES = 0.3f;
 
     private final KeyType type;
     private final Inventory inventory;

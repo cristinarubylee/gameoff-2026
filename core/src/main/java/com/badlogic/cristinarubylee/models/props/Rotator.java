@@ -9,7 +9,7 @@ import com.badlogic.gdx.utils.Timer;
 
 
 public class Rotator extends Interactable {
-    private static final float FOOTPRINT_TILES = 0.3f;
+    private static final float FOOTPRINT_TILES = 0.8f;
     private static final float SOUND_LEAD_SECONDS = 0.25f;
 
     private final Spritesheet sheet;

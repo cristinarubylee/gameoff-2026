@@ -1,18 +1,18 @@
 [level_start]
 Hello? ...Is anyone there? {pause=2}
-I must have fallen asleep. {unlock}
+My memory's a bit hazy... {unlock}
 
 [device_picked_up]
-Oh, the gate opened! {pause=4}
-I think I can take a closer look at the tablet by pressing *SHIFT*. {hold=5}
+Oh, the gate opened! {pause=3}
+That *altar* powered it, somehow.
 
 [device_opened]
-The tiles on the device look loose.
+These tiles on the tablet look loose.
 I wonder if I can *drag* one. {hold=5}
 
 [room_moved]
 The room moved with it!
-I think I can press *SHIFT* again to close the tablet. {hold=6}
+I think I can press *SHIFT* again to close the tablet. {hold=5}
 
 [device_closed after=room_moved]
 Let's use the tablet to find a way out.

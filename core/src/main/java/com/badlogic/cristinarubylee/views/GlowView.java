@@ -129,7 +129,8 @@ public class GlowView implements Drawable {
     /** Grid position a fraction t of the way along a room's connector from its hub (into `point`). */
     private Vector2 at(Room room, int d, float t) {
         float len = PowerController.length(d) * t;
-        return point.set(room.getVisX() + PowerController.DX[d] * len, room.getVisY() + PowerController.DY[d] * len);
+        return point.set(room.getVisX() + Room.WALL_THICKNESS / 2f + PowerController.DX[d] * len,
+            room.getVisY() +  Room.WALL_THICKNESS / 2f + PowerController.DY[d] * len);
     }
 
     /** With this blend the color is the light, so the strength goes into it. */

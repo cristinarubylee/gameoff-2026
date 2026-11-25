@@ -1,11 +1,13 @@
 package com.badlogic.cristinarubylee.levels;
 
 import com.badlogic.cristinarubylee.models.props.Key;
+import com.badlogic.cristinarubylee.models.props.StoryProp.StoryType;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.SerializationException;
 
 import java.util.Arrays;
@@ -16,13 +18,13 @@ public final class LevelLoader {
     private LevelLoader() { }
 
     /** Loads every level in levels/levels.txt, in order. */
-    public static Array<LevelData> loadAll() {
+    public static Array<LevelData> loadAll(ObjectMap<String, StoryType> stories) {
         Array<LevelData> levels = new Array<>();
         String index = Gdx.files.internal(DIR + "levels.txt").readString();
         for (String line : index.split("\\r?\\n")) {
             String file = stripComment(line);
             if (file.isEmpty()) continue;
-            levels.add(parse(DIR + file, Gdx.files.internal(DIR + file).readString()));
+            levels.add(parse(DIR + file, Gdx.files.internal(DIR + file).readString(), stories));
         }
         if (levels.size == 0) throw new IllegalStateException(DIR + "levels.txt lists no levels");
         return levels;
@@ -31,7 +33,7 @@ public final class LevelLoader {
     private record Placed(int x, int y, LevelData.RoomDef def) { }
 
     /** Parses the text of one level file. source is only used in error messages. */
-    public static LevelData parse(String source, String text) {
+    public static LevelData parse(String source, String text, ObjectMap<String, StoryType> stories) {
         JsonValue root;
         try {
             root = new JsonReader().parse(text);
@@ -101,16 +103,19 @@ public final class LevelLoader {
                 String type = p.getString("type", "");
                 if (type.isEmpty()) throw error(source, "a prop has no 'type'");
                 if (type.equals("lectern")) throw error(source, "lecterns are not props: start and end rooms get theirs automatically");
-                if (!type.equals("key") && !type.equals("rotator")) throw error(source, "unknown prop type '" + type + "' (use key or rotator)");
+                if (!type.equals("key") && !type.equals("rotator") && !type.equals("story")) throw error(source, "unknown prop type '" + type + "' (use key, rotator or story)");
                 String where = "prop '" + type + "'";
+                StoryType story = type.equals("story") ? storyType(source, where, p.getString("story", ""), stories) : null;
+                boolean onWall = story != null && story.wall() != 0; // it says which wall itself, so there is no tile
                 int[] room = pair(source, where, p, "room");
-                int[] tile = pair(source, where, p, "tile");
+                if (onWall && p.has("tile")) throw error(source, where + ": a story on a wall has no 'tile'");
+                int[] tile = onWall ? new int[2] : pair(source, where, p, "tile");
                 if (!hasRoom(cells, room[0], room[1])) throw error(source, where + ": no room at " + room[0] + " " + room[1]);
                 if (tile[0] < 0 || tile[0] >= Room.TILES || tile[1] < 0 || tile[1] >= Room.TILES) {
                     throw error(source, where + ": 'tile' values must be 0 to " + (Room.TILES - 1));
                 }
                 Key.KeyType key = type.equals("key") ? keyType(source, where, "key", p.getString("key", "")) : null;
-                props.add(new LevelData.Prop(type, key, room[0], room[1], tile[0], tile[1]));
+                props.add(new LevelData.Prop(type, key, story, room[0], room[1], tile[0], tile[1]));
             }
         }
 
@@ -163,6 +168,12 @@ public final class LevelLoader {
     private static Key.KeyType keyType(String source, String where, String key, String s) {
         for (Key.KeyType k : Key.KeyType.values()) if (k.shape.equals(s.toLowerCase())) return k;
         throw error(source, where + ": unknown " + key + " '" + s + "' (use " + Arrays.toString(Key.KeyType.values()).toLowerCase() + ")");
+    }
+
+    private static StoryType storyType(String source, String where, String s, ObjectMap<String, StoryType> stories) {
+        StoryType t = stories.get(s);
+        if (t == null) throw error(source, where + ": unknown story '" + s + "' (use " + stories.keys().toArray() + ")");
+        return t;
     }
 
     private static boolean hasKey(Array<LevelData.Prop> props, Key.KeyType key) {

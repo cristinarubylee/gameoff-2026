@@ -2,7 +2,9 @@ package com.badlogic.cristinarubylee;
 
 import com.badlogic.cristinarubylee.levels.LevelData;
 import com.badlogic.cristinarubylee.levels.LevelLoader;
+import com.badlogic.cristinarubylee.levels.StoryLoader;
 import com.badlogic.cristinarubylee.models.Inventory;
+import com.badlogic.cristinarubylee.models.props.StoryProp.StoryType;
 import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.util.PixelFont;
@@ -11,6 +13,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.Queue;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
@@ -20,8 +23,10 @@ public class GDXRoot extends Game {
     private static final int MENU = -3;
 
     public SpriteBatch batch;
+    private ObjectMap<String, StoryType> stories; // the kinds of story prop a level can place
     private Array<LevelData> levels;
     private int lastLevel = 0; // the level the selector highlights
+    private Inventory carried = new Inventory(); // story items picked up in the levels played so far
     private int pending = NOTHING; // screen change asked for during a frame, done before the next one
 
     // Start-up work, in small steps. The web launcher runs them behind the TeaVM loading screen (BootPreloadListener
@@ -42,7 +47,14 @@ public class GDXRoot extends Game {
         startup.addLast(() -> Assets.warmUp(batch)); // draws through every shader so the driver compiles them now
         int independent = startup.size;
         // Then the steps that read files, shared by every screen (see Assets) so levels open without a pause
-        startup.addLast(() -> levels = LevelLoader.loadAll());
+        startup.addLast(() -> {
+            stories = StoryLoader.loadAll(); // before the levels, which name them
+            for (StoryType story : stories.values()) {
+                Assets.texture(story.before().art());
+                if (story.after() != null) Assets.texture(story.after().art());
+            }
+        });
+        startup.addLast(() -> levels = LevelLoader.loadAll(stories));
         startup.addLast(Audio::init);
         for (String path : Assets.FILEPATHS) startup.addLast(() -> Assets.texture(path));
         for (Inventory.Item item : Inventory.Item.values()) startup.addLast(() -> Assets.texture(item.iconPath));
@@ -99,22 +111,30 @@ public class GDXRoot extends Game {
         return lastLevel;
     }
 
+    /** What the player brings into a level: the story items found so far. Back at the selector or menu, nothing. */
+    public Inventory getCarried() {
+        return carried;
+    }
+
     /** Starts a level (index into getLevels). Takes effect before the next frame. */
     public void playLevel(int index) {
         pending = index;
     }
 
     /** Goes to the level after this one, or back to the first after the last. */
-    public void nextLevel(int current) {
+    public void nextLevel(int current, Inventory inventory) {
+        carried = inventory.kept();
         playLevel((current + 1) % levels.size);
     }
 
     public void showSelector() {
+        carried = new Inventory();
         pending = SELECTOR;
     }
 
     /** Goes to the main menu. */
     public void showMenu() {
+        carried = new Inventory();
         pending = MENU;
     }
 
