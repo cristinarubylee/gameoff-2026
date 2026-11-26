@@ -66,7 +66,7 @@ public final class StoryLoader {
         if (!Gdx.files.internal(art).exists()) throw error(where + ": there is no picture " + art);
         StoryType.Cycle cycle;
         try {
-            cycle = StoryType.Cycle.valueOf(p.getString("cycle", "loop").toUpperCase());
+            cycle = StoryType.Cycle.valueOf(p.getString("cycle", "stay_last").toUpperCase());
         } catch (IllegalArgumentException e) {
             throw error(where + ": unknown cycle '" + p.getString("cycle") + "' (use " + Arrays.toString(StoryType.Cycle.values()).toLowerCase() + ")");
         }

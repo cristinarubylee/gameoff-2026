@@ -9,7 +9,6 @@
       "text": [
         ["It's a skeleton.", "There's a piece of stone beside it."],
         ["The stone looks like it has a message written on it."]
-
       ]
     },
     "after": {
@@ -42,7 +41,6 @@
     "solid": false,
     "before": {
       "art": "cups",
-      "cycle": "stay_last",
       "text": [
         ["There's two cups.", "I feel like... one of them were for me?"],
         ["I couldn't drink anything anyway."]
@@ -57,19 +55,83 @@
     "before": {
       "art": "stove",
       "text": [
-        ["It's a rusted brass stove."]
+        ["It's a small brass stove."],
+        ["Someone cooked here.", "They probably planned to stay a while."]
       ]
     }
   },
+
   "flask_lantern": {
     "offset": 0,
     "footprint": [0.3, 0.3],
     "solid": true,
     "before": {
       "art": "flask_lantern",
-      "cycle": "stay_last",
       "text": [
-        ["It's a lantern."]
+        ["It's an old lantern", "There's a dented flask next to it."],
+        ["Something is scratched into the flask.", "^ALEX^"]
+      ]
+    }
+  },
+
+  "abyss_mural": {
+    "offset": 0,
+    "wall": "x",
+    "before": {
+      "art": "abyss_mural",
+      "text": [
+        [
+          "It's a painting of a floating room.",
+          "Someone is tossing something out into the darkness.",
+          "There are some symbols along the side.",
+          "I think I can read them:",
+          "^It casts the gold and the dead.^",
+          "^For the Abyss must be fed.^"
+        ],
+        ["I'm not sure why, but I'm feeling guilty."],
+        [
+          "The symbols read:",
+          "^It casts the gold and the dead.^",
+          "^For the Abyss must be fed.^"
+        ]
+      ]
+    }
+  },
+
+  "leap_mural": {
+    "offset": 0,
+    "wall": "x",
+    "before": {
+      "art": "leap_mural",
+      "text": [
+        [
+          "It's a painting of a long bridge.",
+          "Small figures walk toward a floating room.",
+          "The last one has stepped off the edge.",
+          "The symbols read:",
+          "^For the sake of Abyssos, goddess of the deep,^",
+          "^Let the lapsed take this fatal leap.^"
+        ],
+        ["I want to look away."],
+        [
+          "The symbols read:",
+          "^For the sake of Abyssos, goddess of the deep,^",
+          "^Let the lapsed take this fatal leap.^"
+        ]
+      ]
+    }
+  },
+
+  "doll": {
+    "offset": 0,
+    "footprint": [0.5, 0.5],
+    "solid": false,
+    "before": {
+      "art": "doll",
+      "text": [
+        ["It's a tiny clay doll.", "The paint has worn off where it was held."],
+        ["It's strangely comforting."],
+        ["It's too childish for someone like me.", "Isn't it?"]
       ]
     }
   },
@@ -81,39 +143,11 @@
     "flat": true,
     "before": {
       "art": "cot",
-      "cycle": "stay_last",
       "text": [
-        ["It's a lantern."]
+        ["It's some type of camping cot.", "Looks like it's been here for a while."],
+        ["I sleep sitting up.", "I don't need a bed."]
       ]
     }
-  },
-
-  "table": {
-    "offset": 0,
-    "footprint": [1, 1],
-    "solid": true,
-    "before": {
-      "art": "table",
-      "cycle": "stay_last",
-      "text": [
-        ["It's a table"]
-      ]
-    }
-  },
-
-  "doll": {
-    "offset": 0,
-    "footprint": [0.5, 0.5],
-    "solid": false,
-    "before": {
-      "art": "doll",
-      "cycle": "stay_last",
-      "text": [
-        ["It's a tiny clay doll.", "The paint has worn off where it was held."],
-        ["It's strangely comforting."],
-        ["It's too childish for someone like me.", "Isn't it?"]
-        ]
-      }
   },
 
   "grooves": {
@@ -122,33 +156,9 @@
     "solid": false,
     "before": {
       "art": "grooves",
-      "cycle": "stay_last",
       "text": [
-        ["They're grooves leading to the edge of the room."]
+        ["They're grooves trailing off at the edge of the room."]
       ]
-    }
-  },
-
-  "abyss_mural": {
-    "offset": 0,
-    "wall": "x",
-    "cycle": "stay_last",
-    "before": { "art": "abyss_mural", "text": [
-      [
-        "It's a painting of a floating room.",
-        "Someone is tossing something out into the darkness.",
-        "There are some symbols along the side.",
-        "I think I can read them:",
-        "^It casts the gold and the dead.^",
-        "^For the Abyss must be fed.^"
-      ],
-      ["I'm not sure why, but I'm feeling guilty."],
-      ["The symbols read:",
-        "^It casts the gold and the dead.^",
-        "^For the Abyss must be fed.^"
-      ]
-    ]
     }
   }
-
 }
