@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 public class StoryProp extends Interactable {
 
-    public record StoryType(int offset, float width, float height, boolean solid, int wall, Inventory.Item gives, Phase before, Phase after) {
+    public record StoryType(int offset, float width, float height, boolean solid, boolean flat, int wall, Inventory.Item gives, Phase before, Phase after) {
 
         /** What the next press of E reads, once every reading of a phase has been read. */
         public enum Cycle { LOOP, STAY_LAST, RANDOM }
@@ -29,12 +29,12 @@ public class StoryProp extends Interactable {
     private int beforeRead = -1, afterRead = -1; // the reading each phase said last, -1 if none yet
     private boolean grabbing; // the player said Yes and the animation has not finished
 
-    public StoryProp(int localX, int localY, StoryType type, SpeechController speech, Inventory inventory, Consumer<Runnable> grab) {
+    public StoryProp(float localX, float localY, StoryType type, SpeechController speech, Inventory inventory, Consumer<Runnable> grab) {
         this(localX, localY, type, type.width(), type.height(), speech, inventory, grab);
     }
 
     /** width, height: the box the player uses it from, in tiles, for a prop that doesn't use the footprint as it is written (see WallStoryProp). */
-    protected StoryProp(int localX, int localY, StoryType type, float width, float height, SpeechController speech, Inventory inventory, Consumer<Runnable> grab) {
+    protected StoryProp(float localX, float localY, StoryType type, float width, float height, SpeechController speech, Inventory inventory, Consumer<Runnable> grab) {
         super(localX, localY, Assets.texture(type.before().art()), width, height, type.offset());
         this.type = type;
         this.speech = speech;
@@ -78,6 +78,12 @@ public class StoryProp extends Interactable {
     @Override protected Texture texture() { return isTaken() ? afterTex : super.texture(); }
 
     @Override public float getHeight() { return texture().getHeight() / Config.PIXELS_PER_UNIT; }
+
+    /** True if this is drawn flat on the floor, before the player and the other props. */
+    public boolean isFlat() { return type.flat(); }
+
+    // Just in front of the walls and their gates (up to +0.02, see WallStoryProp) and behind everything that stands on the floor (from about +0.3)
+    @Override public float getDepth() { return type.flat() ? room.getGridX() + room.getGridY() + 0.03f : super.getDepth(); }
 
     @Override public boolean animatesOnInteract() { return false; }
 

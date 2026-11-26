@@ -41,9 +41,9 @@ public class LevelData {
         public final Key.KeyType key;
         public final StoryType story; // story props: which kind, null for any other
         public final int roomX, roomY;
-        public final int tileX, tileY;
+        public final float tileX, tileY;
 
-        public Prop(String type, Key.KeyType key, StoryType story, int roomX, int roomY, int tileX, int tileY) {
+        public Prop(String type, Key.KeyType key, StoryType story, int roomX, int roomY, float tileX, float tileY) {
             this.type = type;
             this.key = key;
             this.story = story;

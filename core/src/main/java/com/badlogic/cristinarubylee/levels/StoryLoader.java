@@ -45,15 +45,17 @@ public final class StoryLoader {
                 }
                 width = size.getFloat(0);
                 height = size.getFloat(1);
-                if (width <= 0f || height <= 0f) throw error(where + ": 'footprint' must be more than 0 and at most 1 (one tile)");
+                if (width <= 0f || height <= 0f) throw error(where + ": 'footprint' must be more than 0 (in tiles; more than 1 is wider than a tile)");
             }
             boolean solid = t.getBoolean("solid", false);
+            boolean flat = t.getBoolean("flat", false);
+            if (flat && wall != 0) throw error(where + ": a prop on a wall is not 'flat' (that is for a prop on the floor)");
             if (wall != 0 && solid) throw error(where + ": a prop on a wall can't be solid");
             Inventory.Item gives = t.has("gives") ? item(where, t.getString("gives")) : null;
             if ((gives != null) != t.has("after")) throw error(where + ": 'gives' and 'after' go together");
             StoryType.Phase before = phase(where + " 'before'", t.get("before"));
             StoryType.Phase after = gives == null ? null : phase(where + " 'after'", t.get("after"));
-            types.put(t.name, new StoryType(t.getInt("offset", 0), width, height, solid, wall, gives, before, after));
+            types.put(t.name, new StoryType(t.getInt("offset", 0), width, height, solid, flat, wall, gives, before, after));
         }
         return types;
     }

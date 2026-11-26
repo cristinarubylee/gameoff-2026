@@ -109,7 +109,7 @@ public final class LevelLoader {
                 boolean onWall = story != null && story.wall() != 0; // it says which wall itself, so there is no tile
                 int[] room = pair(source, where, p, "room");
                 if (onWall && p.has("tile")) throw error(source, where + ": a story on a wall has no 'tile'");
-                int[] tile = onWall ? new int[2] : pair(source, where, p, "tile");
+                float[] tile = onWall ? new float[2] : story != null ? floatPair(source, where, p, "tile") : toFloats(pair(source, where, p, "tile")); // only a story prop can sit between tiles
                 if (!hasRoom(cells, room[0], room[1])) throw error(source, where + ": no room at " + room[0] + " " + room[1]);
                 if (tile[0] < 0 || tile[0] >= Room.TILES || tile[1] < 0 || tile[1] >= Room.TILES) {
                     throw error(source, where + ": 'tile' values must be 0 to " + (Room.TILES - 1));
@@ -135,6 +135,16 @@ public final class LevelLoader {
         }
         return new int[]{v.getInt(0), v.getInt(1)};
     }
+
+    private static float[] floatPair(String source, String where, JsonValue parent, String key) {
+        JsonValue v = parent.get(key);
+        if (v == null || !v.isArray() || v.size != 2 || !v.get(0).isNumber() || !v.get(1).isNumber()) {
+            throw error(source, where + ": '" + key + "' must be two numbers, like [2, 3] or [1.5, 3]");
+        }
+        return new float[]{v.getFloat(0), v.getFloat(1)};
+    }
+
+    private static float[] toFloats(int[] a) { return new float[]{a[0], a[1]}; }
 
     private static Room.RoomType roomType(String source, String where, String s) {
         return switch (s.toLowerCase()) {

@@ -308,12 +308,12 @@ public class Room {
         return cy - stepY * (gridX + gridY);
     }
 
-    /** Offset from the room's center to the center of tile t (0 to TILES - 1), in grid units. Tile 0 is against the back wall. */
-    public static float tileOffset(int t) {
+    /** Offset from the room's center to the center of tile t (0 to TILES - 1, or between: 1.5 is the edge between tiles 1 and 2), in grid units. Tile 0 is against the back wall. */
+    public static float tileOffset(float t) {
         return FLOOR_START + (t + 0.5f) * TILE_SIZE;
     }
 
-    public float tileDrawX(int tileX, int tileY, float itemWidthPx) {
+    public float tileDrawX(float tileX, float tileY, float itemWidthPx) {
         float gx = visX + tileOffset(tileX);
         float gy = visY + tileOffset(tileY);
         return snapPx(STEP_X_PX * (gy - gx) - itemWidthPx / 2f);
@@ -323,7 +323,7 @@ public class Room {
      * World y of the point a prop on this tile stands on, (reachX, reachY) grid units in front of the tile's
      * center. The prop's lowest visible pixel is drawn here.
      */
-    public float tileFootY(int tileX, int tileY, float reachX, float reachY) {
+    public float tileFootY(float tileX, float tileY, float reachX, float reachY) {
         float gx = visX + tileOffset(tileX) + reachX;
         float gy = visY + tileOffset(tileY) + reachY;
         return snapPx(-STEP_Y_PX * (gx + gy));

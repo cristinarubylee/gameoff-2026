@@ -11,6 +11,7 @@
   "props": [
     {"type":"story","story":"skeleton","room":[2,2],"tile":[0,0]},
     {"type":"story","story":"statue","room":[1,2],"tile":[2,2]},
-    {"type":"story","story":"mural","room":[0,1]}
+    {"type":"story","story":"grooves","room":[1,2],"tile":[0,4]},
+    {"type":"story","story":"abyss_mural","room":[0,1]}
   ]
 }

@@ -50,6 +50,44 @@
     }
   },
 
+  "stove": {
+    "offset": 0,
+    "footprint": [0.4, 0.4],
+    "solid": true,
+    "before": {
+      "art": "stove",
+      "text": [
+        ["It's a rusted brass stove."]
+      ]
+    }
+  },
+  "flask_lantern": {
+    "offset": 0,
+    "footprint": [0.3, 0.3],
+    "solid": true,
+    "before": {
+      "art": "flask_lantern",
+      "cycle": "stay_last",
+      "text": [
+        ["It's a lantern."]
+      ]
+    }
+  },
+
+  "cot": {
+    "offset": 0,
+    "footprint": [1.1, 1.5],
+    "solid": false,
+    "flat": true,
+    "before": {
+      "art": "cot",
+      "cycle": "stay_last",
+      "text": [
+        ["It's a lantern."]
+      ]
+    }
+  },
+
   "table": {
     "offset": 0,
     "footprint": [1, 1],
@@ -64,25 +102,38 @@
   },
 
   "doll": {
-  "offset": 0,
-  "footprint": [0.5, 0.5],
-  "solid": false,
-  "before": {
-    "art": "table",
-    "cycle": "stay_last",
-    "text": [
-      ["It's a tiny clay doll.", "The paint has worn off where it was held."],
-      ["It's strangely soothing.", "It reminds me of a time when this was all I had to carry."],
-      ["It's too childish for someone like me. Isn't it?"]
-    ]
-  }
-},
+    "offset": 0,
+    "footprint": [0.5, 0.5],
+    "solid": false,
+    "before": {
+      "art": "doll",
+      "cycle": "stay_last",
+      "text": [
+        ["It's a tiny clay doll.", "The paint has worn off where it was held."],
+        ["It's strangely comforting."],
+        ["It's too childish for someone like me.", "Isn't it?"]
+        ]
+      }
+  },
 
-  "mural": {
+  "grooves": {
+    "offset": 8,
+    "footprint": [0.5, 0.5],
+    "solid": false,
+    "before": {
+      "art": "grooves",
+      "cycle": "stay_last",
+      "text": [
+        ["They're grooves leading to the edge of the room."]
+      ]
+    }
+  },
+
+  "abyss_mural": {
     "offset": 0,
     "wall": "x",
     "cycle": "stay_last",
-    "before": { "art": "abyss", "text": [
+    "before": { "art": "abyss_mural", "text": [
       [
         "It's a painting of a floating room.",
         "Someone is tossing something out into the darkness.",

@@ -179,8 +179,8 @@ public class GameScreen implements Screen {
         interactionController = new InteractionController(roomController, player); // before the props too: story props ask it for the grab animation
         for (LevelData.Prop p : level.props) {
             Room room = roomController.get(p.roomX, p.roomY);
-            if (p.type.equals("key")) room.add(new Key(p.tileX, p.tileY, load("room/props/key_" + p.key.shape + ".png"), p.key, inventory));
-            else if (p.type.equals("rotator")) room.add(new Rotator(p.tileX, p.tileY, new Spritesheet(load("room/props/rotator.png"), 1, 4, 0f)));
+            if (p.type.equals("key")) room.add(new Key((int) p.tileX, (int) p.tileY, load("room/props/key_" + p.key.shape + ".png"), p.key, inventory));
+            else if (p.type.equals("rotator")) room.add(new Rotator((int) p.tileX, (int) p.tileY, new Spritesheet(load("room/props/rotator.png"), 1, 4, 0f)));
             else if (p.type.equals("story")) room.add(p.story.wall() == 0 ? new StoryProp(p.tileX, p.tileY, p.story, speech, inventory, interactionController::grab)
                 : new WallStoryProp(p.story, speech, inventory, interactionController::grab));
         }

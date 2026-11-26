@@ -10,7 +10,7 @@ import com.badlogic.gdx.utils.Array;
 
 public abstract class Interactable implements Drawable, Collidable {
     protected Room room; // set by Room.add; a prop is only a prop once it belongs to a room
-    protected final int localX, localY;
+    protected final float localX, localY;
     protected final Texture tex;
     private final Array<Runnable> triggers = new Array<>();
 
@@ -21,12 +21,12 @@ public abstract class Interactable implements Drawable, Collidable {
     private final float height;
     private boolean solid = true;
 
-    protected Interactable(int localX, int localY, Texture tex) {
+    protected Interactable(float localX, float localY, Texture tex) {
         this(localX, localY, tex, 1f, 1f, 0);
     }
 
     /** width and height are the footprint in tiles (Room.TILE_SIZE): width along grid x, height along grid y. */
-    protected Interactable(int localX, int localY, Texture tex, float width, float height) {
+    protected Interactable(float localX, float localY, Texture tex, float width, float height) {
         this(localX, localY, tex, width, height, 0);
     }
 
@@ -34,7 +34,7 @@ public abstract class Interactable implements Drawable, Collidable {
      * spriteOffsetPx moves the sprite down (positive) or up (negative), in sprite pixels. With 0 the bottom edge of
      * the image stands on the foot point, so use it to account for empty rows under the base of the art.
      */
-    protected Interactable(int localX, int localY, Texture tex, float width, float height, int spriteOffsetPx) {
+    protected Interactable(float localX, float localY, Texture tex, float width, float height, int spriteOffsetPx) {
         this.localX = localX;
         this.localY = localY;
         this.tex = tex;
