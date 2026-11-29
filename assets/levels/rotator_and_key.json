@@ -10,7 +10,7 @@
     {"at":[3,3],"type":"unmovable","wallX":"keyed_door","wallXKey":"circle","wallY":"doorway","connectors":""}
   ],
   "props": [
-    {"type":"rotator","room":[2,2],"tile":[1,1]},
+    {"type":"rotator","room":[2,3],"tile":[2,2]},
     {"type":"key","key":"circle","room":[0,1],"tile":[0,4]}
   ]
 }

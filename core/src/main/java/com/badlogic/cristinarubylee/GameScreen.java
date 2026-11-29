@@ -1,7 +1,6 @@
 package com.badlogic.cristinarubylee;
 
-import com.badlogic.cristinarubylee.levels.LevelBuilder;
-import com.badlogic.cristinarubylee.levels.LevelData;
+import com.badlogic.cristinarubylee.levels.*;
 import com.badlogic.cristinarubylee.models.*;
 import com.badlogic.cristinarubylee.models.props.*;
 import com.badlogic.cristinarubylee.views.*;
@@ -123,7 +122,7 @@ public class GameScreen implements Screen {
         notesView = new NotesView(inventory, load("ui/speech_box.png"));
         pauseView = new PauseView(load("ui/speech_box.png"), load("ui/icon_pause.png"), load("ui/icon_pause_hover.png"));
         // TODO: remove. Temporary, so the notes can be tried before the bottles are placed in the levels.
-        for (Inventory.Item item : Inventory.Item.values()) if (item.isNote()) inventory.add(item);
+//        for (Inventory.Item item : Inventory.Item.values()) if (item.isNote()) inventory.add(item);
         startLectern.addTrigger(() -> {
             inventory.add(Inventory.Item.TABLET); // the device is in the bar once it has been picked up
             speech.trigger("device_picked_up");

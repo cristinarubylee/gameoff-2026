@@ -45,7 +45,7 @@ public class ShiftDeviceView {
     private static final Color HOVER_RING = new Color(1f, 1f, 1f, 1f);
     private static final Color GATE_BAR = new Color(1f, 1f, 1f, 1f);
     private static final float GATE_LIGHTEN = 0.6f; // a gate's bar is its tile colour, this far toward white
-    private static final float GATE_POST_SHADE = 0.35f; // a gate's posts are its tile colour at this brightness
+    private static final float GATE_POST_SHADE = 0.15f; // a gate's posts are its tile colour at this brightness
     private static final float TARGET_SHADE = 2.5f; // the will-move frame is pale, because the target is a dark slot
     private static final float HOVER_PULSE = 0.10f; // a hovered, movable room breathes between 1.0 and 1.1 brightness
     private static final float SELECT_TILE = 1.12f;
@@ -663,7 +663,7 @@ public class ShiftDeviceView {
         float g = own != null && own.isLit() ? power.getGlow(r) : 0f;
         Room n = neighbour(r, horizontal);
         Room.Connector facing = n != null ? n.getConnector(horizontal ? 2 : 1) : null;
-        if (facing != null && facing.isLit()) g = Math.max(g, power.getGlow(n));
+        if (facing != null && facing.isLit() && visual(n).t >= 1f) g = Math.max(g, power.getGlow(n)); // a room still sliding in hasn't reached the gate yet
         return MathUtils.clamp(g, 0f, 1f);
     }
 
