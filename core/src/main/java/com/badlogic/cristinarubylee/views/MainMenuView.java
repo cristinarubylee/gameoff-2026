@@ -1,8 +1,8 @@
 package com.badlogic.cristinarubylee.views;
 
+import com.badlogic.cristinarubylee.util.Ui;
 import com.badlogic.cristinarubylee.controllers.MenuController;
 import com.badlogic.cristinarubylee.util.PixelFont;
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -17,7 +17,7 @@ public class MainMenuView {
     private static final float BUTTON_W = 110f;
     private static final float BUTTON_H = 20f;
     private static final float BUTTON_GAP = 6f;
-    private static final float TITLE_Y = 0.70f;
+    private static final float TITLE_Y = 0.90f;
     private static final float BUTTONS_TOP_Y = 0.46f;
     private static final float TITLE_SCALE = 2f; // whole numbers only: the pixel font is 8 px tall
     private static final float BUTTON_SCALE = 1f;
@@ -65,8 +65,7 @@ public class MainMenuView {
             font = PixelFont.create();
         }
 
-        Gdx.gl.glViewport(0, 0, bufferW, bufferH);
-        batch.getProjectionMatrix().setToOrtho2D(0, 0, bufferW, bufferH);
+        Ui.begin(batch, bufferW, bufferH);
         batch.begin();
 
         // Title

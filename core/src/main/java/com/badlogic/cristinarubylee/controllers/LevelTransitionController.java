@@ -12,7 +12,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.MathUtils;
 
 public class LevelTransitionController {
-    private enum Phase { INTRO, PLAYING, PLACING_DEVICE, SHOWING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT }
+    private enum Phase { INTRO, PLAYING, PLACING_DEVICE, SHOWING_DEVICE, ROOM_RUMBLING, ROOM_RISING, TEXT, CUTSCENE }
 
     private static final float DEVICE_SHOW_SECONDS = 3.2f; // the tablet rises and spins for a while before the room starts to shake
     private static final float RUMBLE_SECONDS = 1f; // the room shakes in place before it starts to rise
@@ -34,6 +34,7 @@ public class LevelTransitionController {
     private final TiltShiftFilter tiltShift;
     private final PowerController power;
     private final Runnable onFinished;
+    private final boolean cutsceneEnding; // the room's rise leads to the ending scene (see EndingSceneController) instead of the text
     private final float baseFocusHalf, baseBlurRadius; // tilt-shift settings to go back to on reset
 
     private Phase phase = Phase.INTRO;
@@ -42,12 +43,13 @@ public class LevelTransitionController {
     private float riseDistance = 10f; // world units; set from the visible height so the room always leaves the screen
 
     public LevelTransitionController(Player player, RoomController rooms, ShiftDeviceView device, PowerController power,
-                                     TiltShiftFilter tiltShift, Runnable onFinished) {
+                                     TiltShiftFilter tiltShift, boolean cutsceneEnding, Runnable onFinished) {
         this.player = player;
         this.rooms = rooms;
         this.device = device;
         this.tiltShift = tiltShift;
         this.power = power;
+        this.cutsceneEnding = cutsceneEnding;
         this.onFinished = onFinished;
         baseFocusHalf = tiltShift.focusHalfHeight;
         baseBlurRadius = tiltShift.maxRadius;
@@ -95,9 +97,11 @@ public class LevelTransitionController {
     /** The room keeps fading with the player's position until the device has been placed */
     public boolean fadesRooms() { return phase == Phase.PLAYING || phase == Phase.PLACING_DEVICE || phase == Phase.SHOWING_DEVICE; }
     /** The camera stops following the player once the room starts to rise */
-    public boolean isCameraFrozen() { return phase == Phase.ROOM_RUMBLING || phase == Phase.ROOM_RISING || phase == Phase.TEXT; }
+    public boolean isCameraFrozen() { return phase == Phase.ROOM_RUMBLING || phase == Phase.ROOM_RISING || phase == Phase.TEXT || phase == Phase.CUTSCENE; }
     /** True while the player's room is being moved (coming up at the start, or rising at the end). The rumble shakes that room, not the camera. */
-    public boolean isRising() { return phase == Phase.INTRO || isCameraFrozen(); }
+    public boolean isRising() { return phase == Phase.INTRO || isCameraFrozen() && phase != Phase.CUTSCENE; }
+    /** True once the room has gone: the ending scene takes over from here */
+    public boolean isCutscene() { return phase == Phase.CUTSCENE; }
     /** How black the screen is: 1 at the very start of a level, down to 0 once the intro has faded in. */
     public float getFadeAlpha() {
         return phase == Phase.INTRO ? 1f - MathUtils.clamp(phaseTime / INTRO_FADE_SECONDS, 0f, 1f) : 0f;
@@ -143,7 +147,7 @@ public class LevelTransitionController {
             case ROOM_RISING -> {
                 float t = Math.min(1f, phaseTime / RISE_SECONDS);
                 lift = riseDistance * t * t; // speeds up as it goes
-                if (t >= 1f) setPhase(Phase.TEXT);
+                if (t >= 1f) setPhase(cutsceneEnding ? Phase.CUTSCENE : Phase.TEXT);
             }
             case TEXT -> {
                 // Blur everything: no sharp band left in the tilt-shift

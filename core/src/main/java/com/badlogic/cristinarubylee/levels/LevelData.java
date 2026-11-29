@@ -24,8 +24,6 @@ public class LevelData {
             this.connectors = connectors.clone();
         }
 
-        public boolean hasConnector(int dir) { return connectors[dir]; }
-
         public boolean[] getConnectors() { return connectors.clone(); }
 
         public int connectorCount() {

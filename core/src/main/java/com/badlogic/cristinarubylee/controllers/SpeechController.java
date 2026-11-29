@@ -1,5 +1,7 @@
 package com.badlogic.cristinarubylee.controllers;
 
+import com.badlogic.cristinarubylee.util.Ui;
+import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.Audio;
 import com.badlogic.cristinarubylee.util.Typewriter;
 import com.badlogic.gdx.Gdx;
@@ -38,8 +40,7 @@ public class SpeechController {
     public SpeechController(String path) {
         if (!Gdx.files.internal(path).exists()) return;
         Section section = null;
-        for (String row : Gdx.files.internal(path).readString("UTF-8").split("\\r?\\n")) {
-            row = row.replace("\uFEFF", "").trim();
+        for (String row : Assets.lines(path)) {
             if (row.isEmpty() || row.startsWith("#")) continue;
             if (row.startsWith("[") && row.endsWith("]")) {
                 String[] p = row.substring(1, row.length() - 1).trim().split("\\s+"); // event [after=other]
@@ -144,13 +145,10 @@ public class SpeechController {
         if (!isAsking()) return;
         int before = choice;
         if (hovered >= 0) choice = hovered;
-        if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)
-            || Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {
-            choice = 1 - choice;
-        }
+        if (Ui.rowStep() != 0) choice = 1 - choice;
         if (choice != before) Audio.play(Audio.UI_MOVE);
         if (clicked >= 0) choice = clicked;
-        if (clicked >= 0 || Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+        if (clicked >= 0 || Ui.confirm() || Gdx.input.isKeyJustPressed(Input.Keys.E)) {
             Audio.play(Audio.UI_SELECT);
             hold = 0f; // the question goes away
             if (choice == YES) onYes.run();

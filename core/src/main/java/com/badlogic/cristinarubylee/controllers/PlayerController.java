@@ -62,7 +62,7 @@ public class PlayerController {
             stepTimer += delta;
             if (stepTimer >= STEP_SECONDS) {
                 stepTimer -= STEP_SECONDS;
-                Audio.playVaried(Audio.STEP, 0.5f);
+                Audio.playVaried(rooms.onGrass(x, y) ? Audio.STEP_GRASS : Audio.STEP, 0.5f);
             }
         } else {
             stepTimer = STEP_SECONDS; // pushing against a wall isn't walking

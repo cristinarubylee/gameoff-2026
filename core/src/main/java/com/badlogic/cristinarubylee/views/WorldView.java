@@ -9,6 +9,7 @@ import com.badlogic.cristinarubylee.traits.Collidable;
 import com.badlogic.cristinarubylee.traits.Drawable;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
@@ -35,10 +36,22 @@ public class WorldView {
         }
         drawables.add(player);
         drawables.add(glow);
+        drawSorted(batch, viewport.getCamera().combined);
+    }
+
+    /** Draws just one room and the player, through this projection and without the glow: the ending scene shows the end room alone. */
+    public void renderRoom(SpriteBatch batch, Matrix4 projection, Room room, Player player) {
+        drawables.clear();
+        room.collectDrawables(drawables);
+        drawables.add(player);
+        drawSorted(batch, projection);
+    }
+
+    private void drawSorted(SpriteBatch batch, Matrix4 projection) {
         drawables.sort(BY_DEPTH);
         fixFloorOrder(drawables);
 
-        batch.setProjectionMatrix(viewport.getCamera().combined);
+        batch.setProjectionMatrix(projection);
         batch.begin();
         batch.setColor(Color.WHITE);
         for (Drawable d : drawables) {

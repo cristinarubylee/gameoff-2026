@@ -333,14 +333,8 @@ public class Room {
         return wallOpacity;
     }
 
-    public void setWallOpacity(float opacity) { this.wallOpacity = opacity; }
-
     public float getFloorOpacity() {
         return floorOpacity;
-    }
-
-    public void setFloorOpacity(float opacity) {
-        this.floorOpacity = opacity;
     }
 
     public void setOpacity(float opacity) {

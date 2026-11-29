@@ -24,7 +24,8 @@ public final class Assets {
         "room/floor.png", "room/left_gate.png", "room/right_gate.png", "room/left_circle_door.png", "room/right_circle_door.png",
         "room/props/lectern.png", "room/props/tablet.png", "room/props/lectern_runes.png", "room/props/key_circle.png", "room/props/rotator.png",
         "room/glow_halo.png", "room/glow_strip.png", "room/glow_cap.png",
-        "ui/interact_popup.png", "ui/speech_box.png", "ui/speech_tail.png", "ui/sleep_z.png"
+        "ui/interact_popup.png", "ui/speech_box.png", "ui/speech_tail.png", "ui/sleep_z.png", "ui/icon_pause.png", "ui/icon_pause_hover.png",
+        "ending/background.png", "ending/foreground.png"
     };
 
     private static final ObjectMap<String, Texture> textures = new ObjectMap<>(); // a null value means the file is missing
@@ -46,6 +47,13 @@ public final class Assets {
     }
 
     /** Like texture, but null if the file isn't there. */
+    /** The rows of a text file: each trimmed (which also takes off Windows line ends), without the byte order mark some editors save at the start. */
+    public static String[] lines(String path) {
+        String[] rows = Gdx.files.internal(path).readString("UTF-8").replace("\uFEFF", "").split("\n");
+        for (int i = 0; i < rows.length; i++) rows[i] = rows[i].trim();
+        return rows;
+    }
+
     public static Texture textureOrNull(String path) {
         if (textures.containsKey(path)) return textures.get(path);
         Texture t = Gdx.files.internal(path).exists() ? texture(path) : null;

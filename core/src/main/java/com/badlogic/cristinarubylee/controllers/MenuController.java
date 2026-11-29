@@ -1,10 +1,12 @@
 package com.badlogic.cristinarubylee.controllers;
 
 import com.badlogic.cristinarubylee.util.Audio;
+import com.badlogic.cristinarubylee.util.Ui;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.MathUtils;
 
+/** The main menu, and the wake-up that follows it: the sleeping player waits for any key, then wakes. */
 public class MenuController {
     private enum Phase { MENU, FADING_OUT, PANNING, WAITING, DONE }
 
@@ -31,30 +33,31 @@ public class MenuController {
         this.onWake = onWake;
     }
 
+    /** No menu: the player is already asleep, with the camera centred and the screen fading up from black. */
+    public MenuController(Runnable onWake) {
+        this(null, null, onWake);
+        phase = Phase.WAITING;
+    }
+
     /**
      * @param hovered button the mouse has just moved onto, or -1
      * @param clicked button the mouse clicked, or -1
      */
     public void update(float delta, int hovered, int clicked) {
+        totalTime += delta; // the fade up from black carries on after the player has woken, so it always ends
         if (phase == Phase.DONE) return;
-        totalTime += delta;
         phaseTime += delta;
 
         switch (phase) {
             case MENU -> {
                 int before = selected;
                 if (hovered >= 0) selected = hovered;
-                if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {
-                    selected = (selected + BUTTON_COUNT - 1) % BUTTON_COUNT;
-                }
-                if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {
-                    selected = (selected + 1) % BUTTON_COUNT;
-                }
+                selected = (selected + BUTTON_COUNT + Ui.rowStep()) % BUTTON_COUNT;
                 if (selected != before) Audio.play(Audio.UI_MOVE);
                 if (clicked >= 0) {
                     selected = clicked;
                     press(selected);
-                } else if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+                } else if (Ui.confirm()) {
                     press(selected);
                 }
             }

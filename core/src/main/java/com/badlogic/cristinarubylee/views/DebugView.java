@@ -33,10 +33,6 @@ public class DebugView {
         enabled = !enabled;
     }
 
-    public boolean isEnabled() {
-        return enabled;
-    }
-
     /** Call inside the world's buffer, after the world has been drawn. Does nothing while disabled. */
     public void render(Array<Room> rooms, Player player) {
         if (!enabled) return;

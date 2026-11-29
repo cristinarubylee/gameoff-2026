@@ -28,6 +28,7 @@ public class RoomController {
     private float carryOffX, carryOffY;
 
     private int moveCount; // rooms moved so far, by mouse or keyboard
+    private Room alone; // set once the ending scene has taken one room out of the level: see standAlone
 
     public RoomController(int rows, int cols, Array<Room> initialRooms, Player player) {
         this.rows = rows;
@@ -82,30 +83,16 @@ public class RoomController {
         rooms.add(room);
     }
 
-    /** Swaps whatever is in two cells instantly, no animation. Returns false if either is out of bounds */
-    public boolean swap(int ax, int ay, int bx, int by) {
-        if (outOfBounds(ax, ay) || outOfBounds(bx, by)) return false;
-        int ia = index(ax, ay);
-        int ib = index(bx, by);
-        Room a = cells[ia];
-        Room b = cells[ib];
-        cells[ia] = b;
-        cells[ib] = a;
-        if (a != null) a.setGrid(bx, by);
-        if (b != null) b.setGrid(ax, ay);
-        return true;
-    }
-
     /**
      * True if a box centered on (x, y) with half extents (hw, hh) is over rooms, not stopped by a wall
      * and not in an item. Each room decides about its own walls; this only knows which rooms exist.
      */
     public boolean canStand(float x, float y, float hw, float hh) {
+        if (alone != null) return canStandIn(alone, x, y, hw, hh);
         for (int i = MathUtils.floor(x - hw + 0.5f); i <= MathUtils.floor(x + hw + 0.5f); i++) {
             for (int j = MathUtils.floor(y - hh + 0.5f); j <= MathUtils.floor(y + hh + 0.5f); j++) {
                 Room room = get(i, j);
-                if (room == null || room.blocks(x, y, hw, hh)) return false;
-                if (propBlocks(room, x, y, hw, hh)) return false;
+                if (room == null || !canStandIn(room, x, y, hw, hh)) return false;
             }
         }
 
@@ -114,6 +101,21 @@ public class RoomController {
         if (inDeadEndDoorway(x, y, hw, hh) && !inDeadEndDoorway(player.getGridX(), player.getGridY(), hw, hh)) return false;
 
         return true;
+    }
+
+    /** From now on this is the only room that matters for standing: its walls and props still stop the player, and anywhere outside it is open ground. The ending scene does this. */
+    public void standAlone(Room room) {
+        alone = room;
+    }
+
+    /** True if this spot is outside the room the ending scene left standing, which means it is grass. */
+    public boolean onGrass(float x, float y) {
+        return alone != null && Math.max(Math.abs(x - alone.getGridX()), Math.abs(y - alone.getGridY())) > 0.5f;
+    }
+
+    /** True if the box is not stopped by the room's walls or by anything in it. */
+    private boolean canStandIn(Room room, float x, float y, float hw, float hh) {
+        return !room.blocks(x, y, hw, hh) && !propBlocks(room, x, y, hw, hh);
     }
 
     /** True if a prop in the room stops the box. A prop the player is already overlapping doesn't block, so they can always walk out of it. */

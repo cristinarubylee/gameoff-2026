@@ -1,5 +1,6 @@
 package com.badlogic.cristinarubylee.views;
 
+import com.badlogic.cristinarubylee.util.Ui;
 import com.badlogic.cristinarubylee.controllers.SpeechController;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.util.Config;
@@ -10,7 +11,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -19,7 +19,6 @@ public class SpeechBubbleView {
     private static final float GAP = 0.1f; // space between the player's head and the bubble's tail
     private static final int MAX_TEXT_WIDTH = 80; // the widest a line of text can be, in art pixels, before it wraps
     private static final int PAD_X = 5, PAD_Y = 6; // art pixels between the box's outline and the text
-    private static final int PATCH = 3; // the box image has 3 pixel corners and a 1 pixel stretchy middle
     private static final String[] OPTIONS = {"Yes", "No"}; // under a question a prop asks
     private static final int OPTION_ROW = 10, OPTIONS_GAP = 3, OPTION_W = 30, OPTION_MARK = 8; // art pixels
     private static final float EDGE_MARGIN = 0.25f; // keeps the bubble this far inside the visible area (world units)
@@ -57,9 +56,8 @@ public class SpeechBubbleView {
         this.viewport = viewport;
         this.player = player;
         this.speech = speech;
-        boxTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         tailTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        box = new NinePatch(new TextureRegion(boxTexture), PATCH, PATCH, PATCH, PATCH);
+        box = Ui.box(boxTexture);
         box.scale(pixel, pixel); // the patch is measured in pixels; this makes it world units
         tail = tailTexture;
         font = PixelFont.create();

@@ -2,6 +2,7 @@ package com.badlogic.cristinarubylee.util;
 
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.files.FileHandle;
@@ -16,6 +17,7 @@ public class Audio {
     public static final String UI_BACK = "ui_back";
     public static final String WAKE = "wake";
     public static final String STEP = "step";
+    public static final String STEP_GRASS = "step_grass"; // a step outside the rooms, in the ending scene
     public static final String INTERACT = "interact";
     public static final String DEVICE_OPEN = "device_open";
     public static final String DEVICE_CLOSE = "device_close";
@@ -52,11 +54,17 @@ public class Audio {
     private static String musicPath;
     private static float musicVolume, musicFade = 1f, fadeStep; // musicFade is 0 to 1 (the volume follows its square, so a fade starts very slowly); fadeStep is how fast it changes per second: above 0 fading in, below 0 fading out
     private static float listenerX, listenerY;
+    private static final String SETTINGS = "cristinarubylee_settings"; // saved between runs
+    private static float musicScale = 1f, sfxScale = 1f; // the player's volume settings, 0 to 1
+    private static Preferences settings;
 
     /** Loads the sound effects. Call once, after libGDX has started. */
     public static void init() {
+        settings = Gdx.app.getPreferences(SETTINGS);
+        musicScale = settings.getFloat("music", 1f);
+        sfxScale = settings.getFloat("sfx", 1f);
         String[] names = {
-            UI_MOVE, UI_SELECT, UI_BACK, WAKE, STEP, INTERACT, DEVICE_OPEN, DEVICE_CLOSE, BLOCKED, ROOM_SLIDE, ROOM_LAND,
+            UI_MOVE, UI_SELECT, UI_BACK, WAKE, STEP, STEP_GRASS, INTERACT, DEVICE_OPEN, DEVICE_CLOSE, BLOCKED, ROOM_SLIDE, ROOM_LAND,
             POWER_AWAKEN, POWER_HUM, POWER_ARRIVE, GATE_OPEN, GATE_CLOSE, INTRO_RISE, TABLET_PLACE, POWER_ABSORBED,
             ROOM_RUMBLE, ROOM_RISE, ROTATOR_TURN, SPEECH_TYPE, TITLE_TYPE
         };
@@ -101,7 +109,7 @@ public class Audio {
         Long last = lastPlayed.get(name);
         if (last != null && now - last < MIN_GAP_MS) return;
         lastPlayed.put(name, now);
-        s.play(volume, pitch, pan);
+        s.play(volume * sfxScale, pitch, pan);
     }
 
     /** Plays with a slightly different pitch each time, so repeats don't sound mechanical. */
@@ -140,18 +148,12 @@ public class Audio {
         if (loops.containsKey(name)) return;
         Sound s = sound(name);
         if (s == null) return;
-        loops.put(name, s.loop(volume));
+        loops.put(name, s.loop(volume * sfxScale));
     }
 
     public static void setLoop(String name, float volume, float pan) {
         Long id = loops.get(name);
-        if (id != null) sound(name).setPan(id, pan, volume);
-    }
-
-    /** Sets a running loop's volume and pan from where it is in the world. */
-    public static void setLoopAt(String name, float gridX, float gridY, float volume) {
-        Long id = loops.get(name);
-        if (id != null) sound(name).setPan(id, panOf(gridX, gridY), volume * closeness(gridX, gridY, 0f));
+        if (id != null) sound(name).setPan(id, pan, volume * sfxScale);
     }
 
     public static void stopLoop(String name) {
@@ -183,13 +185,13 @@ public class Audio {
                 music = next;
                 next = null;
                 m.dispose();
-                music.setVolume(musicVolume * musicFade * musicFade);
+                music.setVolume(musicLevel());
                 music.play();
             });
         }
         musicFade = fadeInSeconds > 0f ? 0f : 1f;
         fadeStep = fadeInSeconds > 0f ? 1f / fadeInSeconds : 0f;
-        music.setVolume(musicVolume * musicFade * musicFade);
+        music.setVolume(musicLevel());
         music.play();
     }
 
@@ -234,8 +236,32 @@ public class Audio {
         if (fadeStep < 0f && musicFade == 0f) stopMusic();
         else {
             if (fadeStep > 0f && musicFade == 1f) fadeStep = 0f; // faded in
-            if (music != null) music.setVolume(musicVolume * musicFade * musicFade);
+            if (music != null) music.setVolume(musicLevel());
         }
+    }
+
+    private static float musicLevel() {
+        return musicVolume * musicScale * musicFade * musicFade;
+    }
+
+    public static float getMusicVolume() { return musicScale; }
+
+    public static float getSfxVolume() { return sfxScale; }
+
+    public static void setMusicVolume(float v) {
+        musicScale = MathUtils.clamp(v, 0f, 1f);
+        if (music != null) music.setVolume(musicLevel());
+    }
+
+    public static void setSfxVolume(float v) {
+        sfxScale = MathUtils.clamp(v, 0f, 1f);
+    }
+
+    /** Keeps the volume settings for the next run. Call when the player is done changing them. */
+    public static void saveSettings() {
+        settings.putFloat("music", musicScale);
+        settings.putFloat("sfx", sfxScale);
+        settings.flush();
     }
 
     public static void pause() {
