@@ -135,7 +135,7 @@ public class GameScreen implements Screen {
             if (sleep != null) player.setSleeping(new TextureRegion(sleep), loadOptional("ui/sleep_z.png"));
             levelTransitionController.skipIntro(); // the room is already in place behind the menu, or beside the sleeper
             if (menu) {
-                Audio.playMusic(Audio.MENU_INTRO, Audio.MENU_LOOP, 0.6f, 2f);
+                Audio.stopMusic(); // the main menu is silent
                 menuView = new MainMenuView(loadOptional("ui/title.png"), ScreenFrame.PAD);
                 menuController = new MenuController(root::showSelector, pause::openOptions, this::wake);
             } else {
@@ -168,10 +168,10 @@ public class GameScreen implements Screen {
         playGameMusic();
     }
 
-    /** Every level starts the music again from the beginning. */
+    /** Every level starts the music again from the beginning, with the early, mid or late exploring song (see Config). */
     private void playGameMusic() {
         Audio.stopMusic();
-        Audio.playMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP, 0.7f, 30f);
+        Audio.playMusic(Config.exploringMusicFor(levelIndex, Audio::musicExists));
     }
 
     /** A shared texture (loaded at start-up, or the first time it is asked for). It lives as long as the game, so it is not disposed with this screen. */

@@ -7,6 +7,7 @@ import com.badlogic.cristinarubylee.models.Inventory;
 import com.badlogic.cristinarubylee.models.props.StoryProp.StoryType;
 import com.badlogic.cristinarubylee.util.Assets;
 import com.badlogic.cristinarubylee.util.Audio;
+import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
@@ -59,7 +60,7 @@ public class GDXRoot extends Game {
         for (String path : Assets.FILEPATHS) startup.addLast(() -> Assets.texture(path));
         for (Inventory.Item item : Inventory.Item.values()) startup.addLast(() -> Assets.texture(item.iconPath));
         startup.addLast(() -> PixelFont.create().dispose()); // loads the font's page into Assets
-        startup.addLast(() -> Audio.preloadMusic(Audio.EXPLORING_INTRO, Audio.EXPLORING_LOOP)); // for when the player wakes
+        startup.addLast(() -> Audio.preloadMusic(Config.exploringMusicFor(0, Audio::musicExists))); // for when the player wakes in the first level
         startupTotal = startup.size;
         needAssets = startupTotal - independent;
     }

@@ -11,11 +11,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Matrix4;
 
 /**
- * The ending scene, drawn into the UI buffer in buffer pixels. Back to front: the background (with the hole in the ground),
- * the end room itself and the player, drawn by the same code as in the level and lifted out of the hole, and the foreground
- * (the ground in front of the hole, which hides the part of the room still below the surface). The player is drawn again over the
- * foreground when they are in front of the room, so they can walk out of it. The room is centred, and is level with the ground when its
- * floor surface fills the hole.
+ * The ending scene, drawn into the UI buffer in buffer pixels
  */
 public class EndingSceneView {
     private static final float PPU = Config.PIXELS_PER_UNIT;
@@ -74,9 +70,12 @@ public class EndingSceneView {
         batch.draw(foreground, bgX, bgY);
         batch.end();
 
-        // In front of the room, the player is over the ground that hides the room: past the lectern, or outside the room and not behind it
+        // The player is drawn on top once on the grass (outside the room), except behind the room: there the walls, drawn in the
+        // depth order above, hide them. Inside the room they are on top once past the lectern.
         float ox = player.getGridX() - room.getGridX(), oy = player.getGridY() - room.getGridY();
-        boolean inFront = ox + oy > PAST_PROPS || Math.max(Math.abs(ox), Math.abs(oy)) > 0.5f && Math.min(ox, oy) >= -0.5f;
+        boolean onGrass = Math.max(Math.abs(ox), Math.abs(oy)) > 0.5f;
+        boolean behindRoom = player.getDepth() < room.getGridX() + room.getGridY(); // the same order the room's walls are sorted by
+        boolean inFront = onGrass ? !behindRoom : ox + oy > PAST_PROPS;
         if (inFront) {
             batch.setProjectionMatrix(roomProjection);
             batch.begin();

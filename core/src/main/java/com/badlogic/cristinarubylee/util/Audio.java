@@ -38,9 +38,6 @@ public class Audio {
     public static final String SPEECH_TYPE = "type_speech"; // one letter of a speech bubble (see Typewriter)
     public static final String TITLE_TYPE = "type_title"; // one letter of the level title
 
-    public static final String MENU_INTRO = "audio/music/main_menu_intro.ogg", MENU_LOOP = "audio/music/main_menu_loop.ogg";
-    public static final String EXPLORING_INTRO = "audio/music/exploring_intro.ogg", EXPLORING_LOOP = "audio/music/exploring_loop.ogg";
-
     private static final int RUNE_PIECES = 3; // each piece of runes has its own sound: rune_piece_1 (bottom) to rune_piece_3
     private static final String[] EXTENSIONS = {".ogg", ".wav", ".mp3"};
     private static final long MIN_GAP_MS = 30; // the same sound won't start twice within this
@@ -166,16 +163,16 @@ public class Audio {
         loops.clear();
     }
 
-    /** Plays the intro once (it can be null), then the loop for ever, fading in over fadeInSeconds. Does nothing if this loop is already playing. */
-    public static void playMusic(String introPath, String loopPath, float volume, float fadeInSeconds) {
-        if (loopPath.equals(musicPath)) return;
+    /** Plays the intro once (it can be null), then the loop forever, fading in over fadeInSeconds. Does nothing if this loop is already playing. */
+    public static void playMusic(MusicTrack track) {
+        if (track.loop.equals(musicPath)) return;
         stopMusic();
-        musicVolume = volume;
-        Music loop = openMusic(loopPath);
+        musicVolume = track.volume;
+        Music loop = openMusic(track.loop);
         if (loop == null) return;
         loop.setLooping(true);
-        musicPath = loopPath;
-        Music intro = introPath == null ? null : openMusic(introPath);
+        musicPath = track.loop;
+        Music intro = track.intro == null ? null : openMusic(track.intro);
         if (intro == null) music = loop;
         else {
             music = intro;
@@ -189,16 +186,25 @@ public class Audio {
                 music.play();
             });
         }
-        musicFade = fadeInSeconds > 0f ? 0f : 1f;
-        fadeStep = fadeInSeconds > 0f ? 1f / fadeInSeconds : 0f;
+        musicFade = track.fadeInSeconds > 0f ? 0f : 1f;
+        fadeStep = track.fadeInSeconds > 0f ? 1f / track.fadeInSeconds : 0f;
         music.setVolume(musicLevel());
         music.play();
     }
 
+    /** True if the song's loop file is there. */
+    public static boolean musicExists(MusicTrack track) {
+        return Gdx.files.internal(track.loop).exists();
+    }
+
     /** Opens music now so that starting it later doesn't have to. Each file is used once: the next time it is played it is opened again. */
+    public static void preloadMusic(MusicTrack track) {
+        preloadMusic(track.intro, track.loop);
+    }
+
     public static void preloadMusic(String... paths) {
         for (String path : paths) {
-            if (preloaded.containsKey(path)) continue;
+            if (path == null || preloaded.containsKey(path)) continue;
             FileHandle file = Gdx.files.internal(path);
             if (file.exists()) preloaded.put(path, Gdx.audio.newMusic(file));
         }

@@ -4,6 +4,7 @@ import com.badlogic.cristinarubylee.models.Inventory;
 import com.badlogic.cristinarubylee.models.Player;
 import com.badlogic.cristinarubylee.models.Room;
 import com.badlogic.cristinarubylee.util.Audio;
+import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 
@@ -79,7 +80,9 @@ public class EndingSceneController {
                 player.faceToward(x + 1f, y + 1f); // screen down is +x and +y
                 player.setState(Player.State.Idle);
                 Audio.play(Audio.INTRO_RISE); // the same sound as the room rising at the start of a level (GameScreen)
+                Audio.playMusic(Config.ENDING_MUSIC);
             }
+            case FADE_TO_BLACK -> Audio.fadeOutMusic(FADE_TO_BLACK_SECONDS);
             case WAITING -> {
                 if (dies()) player.setSleeping(sleepFrame, null); // no Z's: this is not sleep
             }

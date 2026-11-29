@@ -45,7 +45,7 @@ public class Player implements Drawable, Collidable {
 
     // The Z's over the sleeping player
     private static final int Z_COUNT = 3; // Z's in the air at once
-    private static final float Z_PERIOD = 2.5f;
+    private static final float Z_PERIOD = 3f;
     private static final float Z_START_HEIGHT = 0.55f;
     private static final float Z_START_X = 0.12f;
     private static final float Z_RISE = 0.7f;
