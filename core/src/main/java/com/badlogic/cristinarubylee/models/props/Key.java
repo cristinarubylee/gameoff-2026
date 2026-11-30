@@ -8,7 +8,10 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 public class Key extends Interactable {
     /** The shapes a key and its door come in. A door takes the key of its own shape, and uses it up. */
     public enum KeyType {
-        CIRCLE(Inventory.Item.KEY_CIRCLE);
+        CIRCLE(Inventory.Item.KEY_CIRCLE),
+        SQUARE(Inventory.Item.KEY_SQUARE),
+        DIAMOND(Inventory.Item.KEY_DIAMOND),
+        TRIANGLE(Inventory.Item.KEY_TRIANGLE);
 
         public final Inventory.Item item;
         public final String shape; // as written in level files and in the art's file names

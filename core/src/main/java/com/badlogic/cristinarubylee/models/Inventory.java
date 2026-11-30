@@ -8,8 +8,13 @@ public class Inventory {
     // Items will always be unique (no more than one of each type in inventory)
     public enum Item {
         TABLET("A mysterious tablet", "Press SHIFT to view", "ui/icon_tablet.png", false),
+
         KEY_CIRCLE("Circle key", "Opens a circle door", "ui/icon_key_circle.png", false),
+        KEY_SQUARE("Square key", "Opens a square door", "ui/icon_key_square.png", false),
+        KEY_DIAMOND("Diamond key", "Opens a diamond door", "ui/icon_key_diamond.png", false),
+        KEY_TRIANGLE("Triangle key", "Opens a triangle door", "ui/icon_key_triangle.png", false),
         TEMPLE_PIECE("Stone fragment", "It's carved with the message: \n\"Take care Karya.\"", "ui/icon_stone_piece.png", true),
+
         // The bottled notes are found one by one, but the bar shows them as one slot (see InventoryView) and NotesView reads them
         NOTE_1(NOTES_NAME, NOTES_TIP, NOTES_ICON, true),
         NOTE_2(NOTES_NAME, NOTES_TIP, NOTES_ICON, true),

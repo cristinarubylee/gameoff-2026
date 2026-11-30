@@ -6,11 +6,12 @@ one_doorway.json
 decoy.json
 gate_power.json
 key_intro.json
-#many_keys
 
+many_keys.json
 rotator_intro.json
 rotator_and_key.json
-#some level
 
+#some level
+#some level
 #some level
 
