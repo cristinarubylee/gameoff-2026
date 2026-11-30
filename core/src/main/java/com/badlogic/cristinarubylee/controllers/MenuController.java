@@ -87,7 +87,6 @@ public class MenuController {
                 setPhase(Phase.FADING_OUT);
             }
             case LEVELS -> {
-                Audio.fadeOutMusic(MUSIC_FADE_SECONDS);
                 onLevels.run();
             }
             case OPTIONS -> onOptions.run();

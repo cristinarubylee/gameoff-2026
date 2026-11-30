@@ -11,6 +11,7 @@ import com.badlogic.cristinarubylee.util.Config;
 import com.badlogic.cristinarubylee.util.PixelFont;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
@@ -27,6 +28,9 @@ public class GDXRoot extends Game {
     private ObjectMap<String, StoryType> stories; // the kinds of story prop a level can place
     private Array<LevelData> levels;
     private int lastLevel = 0; // the level the selector highlights
+    private static final String PROGRESS = "cristinarubylee_progress"; // saved between runs
+    private Preferences progress;
+    private int unlocked = -1; // the highest level index that can be played (loaded the first time it is needed)
     private Inventory carried = new Inventory(); // story items picked up in the levels played so far
     private int pending = NOTHING; // screen change asked for during a frame, done before the next one
 
@@ -112,6 +116,32 @@ public class GDXRoot extends Game {
         return lastLevel;
     }
 
+    private void loadProgress() {
+        if (unlocked >= 0) return;
+        progress = Gdx.app.getPreferences(PROGRESS);
+        unlocked = Math.max(0, progress.getInteger("unlocked", 0));
+    }
+
+    /** The highest level index that has been unlocked (the first level is always open). */
+    public int getUnlockedLevel() {
+        loadProgress();
+        return unlocked;
+    }
+
+    /** True if the level can be played from the level select: always, if Config.LEVEL_UNLOCKING is off. */
+    public boolean isLevelUnlocked(int index) {
+        return !Config.LEVEL_UNLOCKING || index <= getUnlockedLevel();
+    }
+
+    /** Opens this level (and so all before it), and keeps that for the next run. */
+    private void unlockLevel(int index) {
+        loadProgress();
+        if (index <= unlocked || index >= levels.size) return;
+        unlocked = index;
+        progress.putInteger("unlocked", unlocked);
+        progress.flush();
+    }
+
     /** What the player brings into a level: the story items found so far. Back at the selector or menu, nothing. */
     public Inventory getCarried() {
         return carried;
@@ -125,6 +155,7 @@ public class GDXRoot extends Game {
     /** Goes to the level after this one, or back to the first after the last. */
     public void nextLevel(int current, Inventory inventory) {
         carried = inventory.kept();
+        unlockLevel(current + 1); // finishing a level opens the next
         playLevel((current + 1) % levels.size);
     }
 

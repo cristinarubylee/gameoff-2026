@@ -129,12 +129,11 @@ public class GameScreen implements Screen {
         });
 
         if (menu || levelIndex == 0) {
-            // The player starts asleep. Without the image they simply start out idle.
             Texture sleep = loadOptional("player/sleep.png");
             if (sleep != null) player.setSleeping(new TextureRegion(sleep), loadOptional("ui/sleep_z.png"));
             levelTransitionController.skipIntro(); // the room is already in place behind the menu, or beside the sleeper
             if (menu) {
-                Audio.stopMusic(); // the main menu is silent
+                Audio.playMusic(Config.MENU_MUSIC);
                 menuView = new MainMenuView(loadOptional("ui/title.png"), ScreenFrame.PAD);
                 menuController = new MenuController(root::showSelector, pause::openOptions, this::wake);
             } else {
