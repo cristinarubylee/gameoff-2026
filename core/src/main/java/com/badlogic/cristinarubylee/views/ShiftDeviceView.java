@@ -49,7 +49,7 @@ public class ShiftDeviceView {
     private static final float TARGET_SHADE = 2.5f; // the will-move frame is pale, because the target is a dark slot
     private static final float HOVER_PULSE = 0.10f; // a hovered, movable room breathes between 1.0 and 1.1 brightness
     private static final float SELECT_TILE = 1.12f;
-    private static final float BRACKET_SHADE = 0.7f;
+    private static final float BRACKET_SHADE = 0.3f;
     private static final float REVEAL_SECONDS = 0.8f;
     private static final float SLIDE_SECONDS = 0.18f;
     private static final float DOORWAY_GAP = 0.5f; // fraction of the edge a doorway or gate opening spans
@@ -500,14 +500,16 @@ public class ShiftDeviceView {
         shapes.setColor(base);
         shapes.rect(x, y, s, s);
 
-        if (locked) drawBrackets(x, y, s, slotPx, base); // even if unvisited
-
-        if (rv <= 0.001f) return; // fog: a plain tile
+        if (rv <= 0.001f) { // fog: a plain tile, but a locked one still shows its brackets
+            if (locked) drawBrackets(x, y, s, slotPx, base);
+            return;
+        }
         // raised rooms are light on top and dark on the bottom; locked rooms are the other way round
         shapes.setColor(tone(edge, base, MathUtils.lerp(1f, locked ? 0.78f : 1.18f, rv)));
         shapes.rect(x, y + s - b, s, b);
         shapes.setColor(tone(edge, base, MathUtils.lerp(1f, locked ? 1.18f : 0.78f, rv)));
         shapes.rect(x, y, s, b);
+        if (locked) drawBrackets(x, y, s, slotPx, base); // over the bevel, so the corners stay solid
     }
 
     /** A room's cables, the power along them, and the start or end hub. */
@@ -706,8 +708,8 @@ public class ShiftDeviceView {
 
     /** Corner brackets marking a locked room, kept clear of the hub and connectors, in the tile's own darkened colour. */
     private void drawBrackets(float x, float y, float s, int slotPx, Color base) {
-        int t = thickFor(slotPx), arm = Math.max(2, slotPx / 5);
-        float pin = px(1), pt = px(t), pa = px(arm);
+        int t = slotPx >= 24 ? 3 : 2, arm = Math.max(t + 2, slotPx / 4);
+        float pin = 0, pt = px(t), pa = px(arm);
         float left = x + pin, right = x + s - pin - pt, bottom = y + pin, top = y + s - pin - pt;
         shapes.setColor(tone(edge, base, BRACKET_SHADE));
         shapes.rect(left, bottom, pa, pt);

@@ -13,6 +13,10 @@ public class RoomController {
     // How far a drag has to go (0-1) for letting go to move the room
     private static final float COMMIT_AMOUNT = 0.5f;
 
+    // How far past a cell's edge (grid units) the player is put when they are nudged fully into a cell. Tiny, but more than
+    // float rounding, so the player is never left exactly on the edge and still counted as in both cells.
+    private static final float NUDGE_MARGIN = 0.002f;
+
     private final Array<Room> rooms = new Array<>();
     private final int rows;
     private final int cols;
@@ -156,6 +160,22 @@ public class RoomController {
         return count;
     }
 
+    /**
+     * Where the player is put to stand fully inside the cell their middle is in (the same cell getFocusCell counts them
+     * in), or null if that spot is not somewhere they can stand. Only used when they straddle a cell edge, such as in a
+     * doorway between two rooms. They move by less than their own width, and nothing is checked past that spot.
+     */
+    private float[] nudgeTarget() {
+        float hw = player.getHalfW(), hh = player.getHalfH();
+        float x = player.getGridX(), y = player.getGridY();
+        int cx = Math.round(x), cy = Math.round(y);
+        if (get(cx, cy) == null) return null;
+        float tx = MathUtils.clamp(x, cx - 0.5f + hw + NUDGE_MARGIN, cx + 0.5f - hw - NUDGE_MARGIN);
+        float ty = MathUtils.clamp(y, cy - 0.5f + hh + NUDGE_MARGIN, cy + 0.5f - hh - NUDGE_MARGIN);
+        if (!canStand(tx, ty, hw, hh) || !canStand((x + tx) / 2f, (y + ty) / 2f, hw, hh)) return null; // the spot, and halfway there
+        return new float[] {tx, ty};
+    }
+
     public boolean isAnySliding() {
         for (int i = 0; i < rooms.size; i++) {
             if (rooms.get(i).isSliding()) return true;
@@ -184,12 +204,14 @@ public class RoomController {
 
     /**
      * A room can be moved if nothing else is moving and it has an empty neighbour. A player
-     * standing fully inside rides along; one straddling its walls blocks it.
+     * standing fully inside rides along. One straddling its edge (in a doorway between two rooms) is first
+     * moved fully into the cell their middle is in, so they ride along only if that is this room; if there is
+     * nowhere to put them (a wall or prop is in the way) the room can't move.
      */
     public boolean canDrag(int gx, int gy) {
         if (get(gx, gy) == null || isBusy()) return false;
         int corners = playerCornersIn(gx, gy);
-        if (corners > 0 && corners < 4) return false;
+        if (corners > 0 && corners < 4 && nudgeTarget() == null) return false;
         return gapDirection(gx, gy) >= 0;
     }
 
@@ -252,10 +274,17 @@ public class RoomController {
         boolean move = dragWillMove();
         dragged = null;
         if (!move) return;
-        moveCount++;
 
         int gx = room.getGridX();
         int gy = room.getGridY();
+        int corners = playerCornersIn(gx, gy);
+        if (corners > 0 && corners < 4) { // straddling this room's edge: put the player fully into one cell first
+            float[] spot = nudgeTarget();
+            if (spot == null) return; // canDrag said there was one, so this is only for safety
+            player.setGrid(spot[0], spot[1]);
+        }
+        moveCount++;
+
         int nx = gx + dragDX;
         int ny = gy + dragDY;
 
