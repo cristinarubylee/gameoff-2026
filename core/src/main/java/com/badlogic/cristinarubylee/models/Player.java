@@ -26,6 +26,13 @@ public class Player implements Drawable, Collidable {
     private static final float FOOTPRINT_HEIGHT = 0.06f;
     // How tall the sprite is in world units. Visual only (the camera aims at the middle of it), not collision.
     private static final float SPRITE_HEIGHT = 1.0f;
+    private static final int DEATH_PAD_BELOW = 6; // pixels of each death frame below the feet, for the grass patch
+    private static final float DEATH_STEP = 0.15f; // seconds per frame; the same as the death sheet's frame rate in LevelBuilder
+    private static final int TURN_STEP_FRAMES = 2;
+    private static final int[] TURN_SHIFT = {0, 1, 1, 0, 0};
+    private static final int[] DEATH_HOLDS = {
+        6, 2, 3, 3, 2, 2,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
     private final HashMap<String, List<Animation<TextureRegion>>> animations = new HashMap<>();
     private float gridX, gridY;
@@ -67,7 +74,8 @@ public class Player implements Drawable, Collidable {
             // 3 -> NE, flip for NW
             // 4 -> N
             for (int i = 0; i < 5; i++){
-                animationsList.add(new Animation<>(s.frameRate(), tmp[i]));
+                TextureRegion[] frames = key.equals("death") ? held(tmp[i], DEATH_HOLDS) : tmp[i];
+                animationsList.add(new Animation<>(s.frameRate(), frames));
             }
 
             animations.put(key, animationsList);
@@ -75,6 +83,16 @@ public class Player implements Drawable, Collidable {
 
         this.gridX = gridX;
         this.gridY = gridY;
+    }
+
+    /** Repeats each frame as many times as its hold says, so a pose can be held without taking room in the texture. */
+    private static TextureRegion[] held(TextureRegion[] frames, int[] holds) {
+        int total = 0;
+        for (int i = 0; i < frames.length; i++) total += holds[i];
+        TextureRegion[] out = new TextureRegion[total];
+        int n = 0;
+        for (int i = 0; i < frames.length; i++) for (int j = 0; j < holds[i]; j++) out[n++] = frames[i];
+        return out;
     }
 
     public void setLift(float x, float y) { liftX = x; liftY = y; }
@@ -93,6 +111,7 @@ public class Player implements Drawable, Collidable {
         hopTime = 0f; // hop up as the idle animation starts
     }
 
+    /** Starts the death animation, played once where the player stands, then held on its last frame. False if there is no death sheet. */
     public boolean die() {
         if (!animations.containsKey("death")) return false;
         dying = true;
@@ -102,7 +121,25 @@ public class Player implements Drawable, Collidable {
     }
 
     public float getDeathSeconds() {
-        return animations.containsKey("death") ? animations.get("death").get(0).getAnimationDuration() : 0f;
+        return animations.containsKey("death") ? turnSeconds() + animations.get("death").get(0).getAnimationDuration() : 0f;
+    }
+
+    /** Row of the idle and death sheets for the current facing: S, SE, E, NE, N (left-facing directions mirror these). */
+    private int facingRow() {
+        return direction <= 4 ? 4 - direction : direction - 4;
+    }
+
+    /** Seconds the turn takes from the current facing: one step per facing between it and south-east. */
+    private float turnSeconds() {
+        return TURN_STEP_FRAMES * Math.max(0, facingRow() - 1) * DEATH_STEP;
+    }
+
+    /** Draws the turn: the idle frame of the facing this moment of it is at, with the east views nudged over. */
+    private void drawTurn(SpriteBatch batch, int row, int flip) {
+        int step = (int) (deathTime / DEATH_STEP) / TURN_STEP_FRAMES;
+        int poseRow = Math.max(1, row - 1 - step);
+        TextureRegion idle = animations.get("idle").get(poseRow).getKeyFrames()[0];
+        drawFrame(batch, idle, flip, 0, TURN_SHIFT[poseRow]);
     }
 
     public void tick(float delta) {
@@ -152,8 +189,10 @@ public class Player implements Drawable, Collidable {
 
     public void draw(SpriteBatch batch) {
         if (dying) {
-            int row = direction <= 4 ? 4 - direction : direction - 4;
-            drawFrame(batch, animations.get("death").get(row).getKeyFrame(deathTime, false), direction > 4 ? -1 : 1); // false: plays once, then holds
+            int row = facingRow();
+            int flip = direction > 4 ? -1 : 1;
+            if (deathTime < turnSeconds()) drawTurn(batch, row, flip);
+            else drawFrame(batch, animations.get("death").get(row).getKeyFrame(deathTime - turnSeconds(), false), flip, DEATH_PAD_BELOW, 0);
             return;
         }
         if (sleepFrame != null) {
@@ -192,13 +231,18 @@ public class Player implements Drawable, Collidable {
 
     /** Draws a frame with its bottom centre on the player's feet. flip is -1 to mirror it. */
     private void drawFrame(SpriteBatch batch, TextureRegion frame, int flip) {
+        drawFrame(batch, frame, flip, 0, 0);
+    }
+
+    /** As above, but dropPx pixels lower (the death frames have room under the feet for the grass patch) and shiftPx pixels toward the facing side. */
+    private void drawFrame(SpriteBatch batch, TextureRegion frame, int flip, int dropPx, int shiftPx) {
         float ppu = Config.PIXELS_PER_UNIT;
         float width = frame.getRegionWidth() / ppu;
         float height = frame.getRegionHeight() / ppu;
 
-        float drawX = Math.round((getWorldX() - (width / 2f * flip) + liftX) * ppu) / ppu;
+        float drawX = Math.round((getWorldX() - (width / 2f * flip) + shiftPx * flip / ppu + liftX) * ppu) / ppu;
         float hop = isHopping() ? HOP_HEIGHT * 4f * (hopTime / HOP_SECONDS) * (1f - hopTime / HOP_SECONDS) : 0f; // parabola: up and back down
-        float drawY = Math.round((getWorldY() + liftY + hop) * ppu) / ppu;
+        float drawY = Math.round((getWorldY() + liftY + hop - dropPx / ppu) * ppu) / ppu;
 
         batch.draw(frame, drawX, drawY, width * flip, height);
     }

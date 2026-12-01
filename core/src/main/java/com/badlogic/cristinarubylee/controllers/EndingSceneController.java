@@ -22,7 +22,7 @@ public class EndingSceneController {
     private static final float RISE_SECONDS = 3.5f;
     private static final float HOLD_SECONDS = 1f; // the room sits level with the ground before the player can move
     private static final float GONE_SECONDS = 1.5f; // the pause once the player has left the screen
-    private static final float DOWN_SECONDS = 8f; // the pause while the player lies there
+    private static final float DOWN_SECONDS = 5f; // the pause while the player lies there
     private static final float FADE_TO_BLACK_SECONDS = 1.5f;
 
     private static final float START_OFFSET = -0.25f; // where the player starts in the room, from its centre: the same corner as at the start of a level
