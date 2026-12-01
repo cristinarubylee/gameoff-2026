@@ -36,6 +36,8 @@ public class Player implements Drawable, Collidable {
     private float stateTime = 0f;
     private State state = State.Idle;
     private TextureRegion sleepFrame;
+    private boolean dying; // the death animation is playing (or holding its last frame)
+    private float deathTime;
     private Texture sleepZ;
 
     // Player hops awake!
@@ -86,12 +88,26 @@ public class Player implements Drawable, Collidable {
     /** The sleeping image is dropped and the next frame is the idle animation, facing south, from its first frame. */
     public void wake() {
         sleepFrame = null;
+        dying = false;
         stateTime = 0f;
         hopTime = 0f; // hop up as the idle animation starts
     }
 
+    public boolean die() {
+        if (!animations.containsKey("death")) return false;
+        dying = true;
+        deathTime = 0f;
+        sleepFrame = null;
+        return true;
+    }
+
+    public float getDeathSeconds() {
+        return animations.containsKey("death") ? animations.get("death").get(0).getAnimationDuration() : 0f;
+    }
+
     public void tick(float delta) {
         stateTime += delta;
+        if (dying) deathTime += delta;
         if (hopTime < HOP_SECONDS) hopTime += delta;
     }
 
@@ -135,6 +151,11 @@ public class Player implements Drawable, Collidable {
     }
 
     public void draw(SpriteBatch batch) {
+        if (dying) {
+            int row = direction <= 4 ? 4 - direction : direction - 4;
+            drawFrame(batch, animations.get("death").get(row).getKeyFrame(deathTime, false), direction > 4 ? -1 : 1); // false: plays once, then holds
+            return;
+        }
         if (sleepFrame != null) {
             drawFrame(batch, sleepFrame, 1);
             drawSleepZs(batch);

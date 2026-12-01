@@ -22,7 +22,7 @@ public class EndingSceneController {
     private static final float RISE_SECONDS = 3.5f;
     private static final float HOLD_SECONDS = 1f; // the room sits level with the ground before the player can move
     private static final float GONE_SECONDS = 1.5f; // the pause once the player has left the screen
-    private static final float DOWN_SECONDS = 3f; // the pause while the player lies there
+    private static final float DOWN_SECONDS = 8f; // the pause while the player lies there
     private static final float FADE_TO_BLACK_SECONDS = 1.5f;
 
     private static final float START_OFFSET = -0.25f; // where the player starts in the room, from its centre: the same corner as at the start of a level
@@ -36,6 +36,7 @@ public class EndingSceneController {
 
     private Phase phase = Phase.FADE_OUT;
     private float phaseTime;
+    private float downSeconds; // how long the scene waits at the death, set when the player stops
     private Room room; // the room the player was in at the end: the end room
 
     public EndingSceneController(Inventory inventory, RoomController rooms, Player player, TextureRegion sleepFrame, Runnable onFinished) {
@@ -57,7 +58,7 @@ public class EndingSceneController {
             case RISING -> { if (phaseTime >= RISE_SECONDS) setPhase(Phase.HOLD); }
             case HOLD -> { if (phaseTime >= HOLD_SECONDS) setPhase(Phase.WALKING); }
             case WALKING -> { if (dies() ? pastRoom() : playerOffscreen) setPhase(Phase.WAITING); }
-            case WAITING -> { if (phaseTime >= (dies() ? DOWN_SECONDS : GONE_SECONDS)) setPhase(Phase.FADE_TO_BLACK); }
+            case WAITING -> { if (phaseTime >= (dies() ? downSeconds : GONE_SECONDS)) setPhase(Phase.FADE_TO_BLACK); }
             case FADE_TO_BLACK -> {
                 if (phaseTime >= FADE_TO_BLACK_SECONDS) {
                     setPhase(Phase.DONE);
@@ -84,7 +85,13 @@ public class EndingSceneController {
             }
             case FADE_TO_BLACK -> Audio.fadeOutMusic(FADE_TO_BLACK_SECONDS);
             case WAITING -> {
-                if (dies()) player.setSleeping(sleepFrame, null); // no Z's: this is not sleep
+                if (dies()) {
+                    if (player.die()) downSeconds = player.getDeathSeconds() + DOWN_SECONDS; // the pause starts once they have fallen
+                    else { // no death sheet: the old lying-down frame, no Z's
+                        player.setSleeping(sleepFrame, null);
+                        downSeconds = DOWN_SECONDS;
+                    }
+                }
             }
             default -> { }
         }

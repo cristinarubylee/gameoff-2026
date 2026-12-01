@@ -17,6 +17,8 @@ import java.util.HashMap;
 
 /** Turns a LevelData into the things that are played: the player, the rooms with their lecterns and doors, and then the props. */
 public class LevelBuilder {
+    private static final int DEATH_FRAMES = 8; // columns in player/death.png (5 rows, one per facing, like the walk sheet)
+
     private final Array<Room> rooms = new Array<>();
     private Lectern startLectern, endLectern;
 
@@ -65,6 +67,7 @@ public class LevelBuilder {
         sheets.put("walking", new Spritesheet(tex("player/walk.png"), 5, 4, 0.15f));
         sheets.put("idle", new Spritesheet(tex("player/idle.png"), 5, 4, 0.3f));
         sheets.put("interact", new Spritesheet(tex("player/interact.png"), 5, 4, 0.25f));
+        sheets.put("death", new Spritesheet(tex("player/death.png"), 5, 21, 0.15f));
         return new Player(level.startX - 0.25f, level.startY - 0.25f, sheets);
     }
 
