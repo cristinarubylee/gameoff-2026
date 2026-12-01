@@ -22,6 +22,7 @@ public class GameScreen implements Screen {
     private static final float MENU_DIM = 0.45f; // main menu: how dark the world is (0 = not at all, 1 = black); eases to 0 as the camera centres
     private static final float MENU_SHIFT = 0.2f; // main menu: how far the camera is pulled left, as a fraction of the visible width
     private static final float DIM = 0.6f; // how dark everything is behind the pause menu and the notes
+    private static final float MAX_DELTA = 0.1f;
     private static final int DEBUG_KEY = Input.Keys.PERIOD;
 
     private final GDXRoot root;
@@ -78,7 +79,7 @@ public class GameScreen implements Screen {
     public GameScreen(GDXRoot root, int levelIndex, boolean menu) {
         this.root = root;
         this.levelIndex = levelIndex;
-        this.inventory = new Inventory(root.getCarried());
+        this.inventory = root.getCarriedInto(levelIndex);
         this.level = root.getLevels().get(levelIndex);
 
         OrthographicCamera camera = new OrthographicCamera();
@@ -111,7 +112,10 @@ public class GameScreen implements Screen {
         tiltShift.resetDefaults(); // the filter is shared, and the last level may have left it mid-fade
         boolean lastLevel = levelIndex == root.getLevels().size - 1;
         levelTransitionController = new LevelTransitionController(player, roomController, shiftDeviceView, powerController, tiltShift, lastLevel, () -> root.nextLevel(levelIndex, inventory));
-        endingScene = lastLevel ? new EndingSceneController(inventory, roomController, player, new TextureRegion(load("player/sleep.png")), root::showMenu) : null;
+        endingScene = lastLevel ? new EndingSceneController(inventory, roomController, player, new TextureRegion(load("player/sleep.png")), () -> {
+            root.completeLevel(levelIndex, inventory);
+            root.showMenu();
+        }) : null;
         endingSceneView = lastLevel ? new EndingSceneView(worldView, player, load("ending/background.png"), load("ending/foreground.png")) : null;
         endLectern.addTrigger(this::beginEnding);
 
@@ -189,6 +193,7 @@ public class GameScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        delta = Math.min(delta, MAX_DELTA);
         boolean paused = pause.isOpen(); // the game stands still, also behind the main menu's options
         if (menuController != null && !paused) updateMenu(delta); // also after waking: the fade up from black may not be over
         boolean inMenu = menuController != null && menuController.isActive();

@@ -51,6 +51,7 @@ public class Audio {
     private static String musicPath;
     private static float musicVolume, musicFade = 1f, fadeStep; // musicFade is 0 to 1 (the volume follows its square, so a fade starts very slowly); fadeStep is how fast it changes per second: above 0 fading in, below 0 fading out
     private static float listenerX, listenerY;
+    private static boolean appPaused; // true while the app is in the background: no new sounds then
     private static final String SETTINGS = "cristinarubylee_settings"; // saved between runs
     private static float musicScale = 1f, sfxScale = 1f; // the player's volume settings, 0 to 1
     private static Preferences settings;
@@ -100,6 +101,7 @@ public class Audio {
 
     /** Pan goes from -1 (left) to 1 (right). */
     public static void play(String name, float volume, float pitch, float pan) {
+        if (appPaused) return;
         Sound s = sound(name);
         if (s == null) return;
         long now = TimeUtils.millis();
@@ -142,7 +144,7 @@ public class Audio {
 
     /** Does nothing if the sound is already looping, so it is safe to call every frame. */
     public static void startLoop(String name, float volume) {
-        if (loops.containsKey(name)) return;
+        if (appPaused || loops.containsKey(name)) return;
         Sound s = sound(name);
         if (s == null) return;
         loops.put(name, s.loop(volume * sfxScale));
@@ -271,13 +273,14 @@ public class Audio {
     }
 
     public static void pause() {
+        appPaused = true;
         if (music != null && music.isPlaying()) music.pause();
-        for (Sound s : sounds.values()) if (s != null) s.pause();
+        stopLoops();
     }
 
     public static void resume() {
+        appPaused = false;
         if (music != null) music.play();
-        for (Sound s : sounds.values()) if (s != null) s.resume();
     }
 
     public static void dispose() {

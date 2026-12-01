@@ -31,7 +31,8 @@ public class GDXRoot extends Game {
     private static final String PROGRESS = "cristinarubylee_progress"; // saved between runs
     private Preferences progress;
     private int unlocked = -1; // the highest level index that can be played (loaded the first time it is needed)
-    private Inventory carried = new Inventory(); // story items picked up in the levels played so far
+    private final ObjectMap<Inventory.Item, Integer> found = new ObjectMap<>();
+    private boolean foundLoaded;
     private int pending = NOTHING; // screen change asked for during a frame, done before the next one
 
     // Start-up work, in small steps. The web launcher runs them behind the TeaVM loading screen (BootPreloadListener
@@ -142,9 +143,51 @@ public class GDXRoot extends Game {
         progress.flush();
     }
 
-    /** What the player brings into a level: the story items found so far. Back at the selector or menu, nothing. */
-    public Inventory getCarried() {
-        return carried;
+    // replaces getCarried()
+    private void loadFound() {
+        if (foundLoaded) return;
+        foundLoaded = true;
+        loadProgress();
+        for (String entry : progress.getString("items", "").split(",")) {
+            String[] parts = entry.trim().split(":");
+            if (parts.length != 2) continue;
+            try {
+                Inventory.Item item = Inventory.Item.valueOf(parts[0]);
+                if (item.keep) found.put(item, Integer.parseInt(parts[1]));
+            } catch (IllegalArgumentException e) {
+                // an item that no longer exists, or a bad number: leave it out
+            }
+        }
+    }
+
+    public Inventory getCarriedInto(int level) {
+        loadFound();
+        Inventory inventory = new Inventory();
+        for (Inventory.Item item : Inventory.Item.values()) { // enum order, so the bar always shows them the same way
+            Integer at = found.get(item);
+            if (at != null && at < level) inventory.add(item);
+        }
+        return inventory;
+    }
+
+    public void completeLevel(int level, Inventory inventory) {
+        loadFound();
+        ObjectMap<Inventory.Item, Integer> next = new ObjectMap<>();
+        StringBuilder saved = new StringBuilder();
+        for (Inventory.Item item : Inventory.Item.values()) {
+            Integer at = found.get(item);
+            Integer now = null;
+            if (at != null && at > level) now = at; // found in a later level: leave it as it was
+            else if (item.keep && inventory.has(item)) now = at != null && at < level ? at : level; // had it already, or found it here
+            if (now == null) continue;
+            next.put(item, now);
+            if (saved.length() > 0) saved.append(',');
+            saved.append(item.name()).append(':').append(now);
+        }
+        found.clear();
+        found.putAll(next);
+        progress.putString("items", saved.toString());
+        progress.flush();
     }
 
     /** Starts a level (index into getLevels). Takes effect before the next frame. */
@@ -154,19 +197,17 @@ public class GDXRoot extends Game {
 
     /** Goes to the level after this one, or back to the first after the last. */
     public void nextLevel(int current, Inventory inventory) {
-        carried = inventory.kept();
+        completeLevel(current, inventory);
         unlockLevel(current + 1); // finishing a level opens the next
         playLevel((current + 1) % levels.size);
     }
 
     public void showSelector() {
-        carried = new Inventory();
         pending = SELECTOR;
     }
 
     /** Goes to the main menu. */
     public void showMenu() {
-        carried = new Inventory();
         pending = MENU;
     }
 
@@ -186,7 +227,7 @@ public class GDXRoot extends Game {
             pending = NOTHING;
             if (old != null) old.dispose();
         }
-        Audio.update(Gdx.graphics.getDeltaTime());
+        Audio.update(Math.min(Gdx.graphics.getDeltaTime(), 0.1f));
         super.render();
     }
 
